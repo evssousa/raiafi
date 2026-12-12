@@ -21,7 +21,8 @@ resultado. Domínios planejados: raiafi.app (principal) e raiafi.com.br.
 | [referencia-pool-desk.md](referencia-pool-desk.md) | Análise do vídeo do Pool Desk (inspiração) e onde o RaiaFi faz melhor |
 | [pool-desk-transcricao.txt](pool-desk-transcricao.txt) | Transcrição do vídeo, com minutagem |
 | [decisoes.md](decisoes.md) | Registro de decisões (o quê, quando e por quê) |
-| [prototipo-layout.html](prototipo-layout.html) | Protótipo do Painel, visual "Mesa escura e calma" com as posições como raias |
+| [prototipo-layout.html](prototipo-layout.html) | Protótipo v2 do Painel: centro de controle escuro, gráfico patrimônio x só guardar, saúde e modo do robô, raias com o preço das últimas 48 h, avisos, sugestões, capital por rede |
+| [prototipo-layout-v1.html](prototipo-layout-v1.html) | Protótipo v1 (recusado pelo dono em 2026-12-12: simples demais, pouco tecnológico) |
 
 ## Status
 
@@ -32,7 +33,7 @@ Legenda: ✅ feito · 🔄 em andamento · ⏳ próximo · 💤 depois · ❓ es
 | 0 | Alinhamento com o dono, análise do Pool Desk, pesquisa do MCP do Revert | ✅ |
 | 0 | Nome RaiaFi, domínios livres conferidos (raiafi.app, raiafi.com.br) | ✅ (compra pelo dono) |
 | 0 | Plano completo ([plano.md](plano.md)) | ✅ |
-| 0 | Protótipo do Painel ([prototipo-layout.html](prototipo-layout.html)) | ❓ esperando aprovação do dono |
+| 0 | Protótipo do Painel: v1 recusada (simples demais); v2 "centro de controle" ([prototipo-layout.html](prototipo-layout.html)) | ❓ esperando aprovação do dono |
 | 1 | Esqueleto local (React Router + SQLite), cliente do Revert, Configurações, Painel, Pool, Descobrir (só leitura) | ⏳ |
 | 2 | Laboratório (faixas e estratégias, selo "validada") | 💤 |
 | 3 | MetaMask e ações assinadas (montar, coletar, reinvestir, remontar, sacar) | 💤 |
@@ -42,7 +43,7 @@ Legenda: ✅ feito · 🔄 em andamento · ⏳ próximo · 💤 depois · ❓ es
 
 ## Próximos passos
 
-1. Dono aprova (ou pede ajuste) o protótipo do Painel.
+1. Dono aprova (ou pede ajuste) o protótipo v2 do Painel.
 2. Fase 1: esqueleto do app local em `raiafi/` (React Router v7 + TypeScript, servidor só em 127.0.0.1,
    SQLite em `dados/`), cliente MCP do Revert com tipos, tela de Configurações (carteira observada por
    endereço, redes BNB/Polygon/Robinhood).
@@ -53,7 +54,7 @@ Legenda: ✅ feito · 🔄 em andamento · ⏳ próximo · 💤 depois · ❓ es
 
 ## Pendências suas
 
-- Abrir `docs/prototipo-layout.html` no navegador e aprovar ou pedir ajustes no visual.
+- Abrir `docs/prototipo-layout.html` (v2) no navegador e aprovar ou pedir ajustes no visual.
 - Registrar raiafi.app e raiafi.com.br quando decidir (conferidos livres em 2026-12-12).
 - Criar uma **carteira separada** na MetaMask só para o RaiaFi e mandar o endereço público (nunca a
   frase-semente) para a fase 1.

@@ -1,0 +1,333 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RaiaFi · protótipo do painel</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --fundo:#0E1A22;      /* piscina à noite */
+    --raso:#132430;       /* superfície dos blocos */
+    --borda:#22384A;
+    --azulejo:#7FB8D6;    /* corda da raia */
+    --texto:#E4ECEF;
+    --apagado:#8FA3AE;
+    --na-faixa:#6FD6A8;
+    --atencao:#E8B04B;
+    --perda:#E46A6A;
+    --display:"Bricolage Grotesque", system-ui, sans-serif;
+    --corpo:"IBM Plex Sans", system-ui, sans-serif;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0}
+  body{
+    background:var(--fundo);
+    color:var(--texto);
+    font:15px/1.5 var(--corpo);
+    font-variant-numeric:tabular-nums;
+    -webkit-font-smoothing:antialiased;
+  }
+  a{color:inherit}
+  :focus-visible{outline:2px solid var(--azulejo);outline-offset:3px;border-radius:4px}
+
+  .app{display:grid;grid-template-columns:220px minmax(0,1fr);min-height:100vh}
+
+  /* menu lateral */
+  .menu{border-right:1px solid var(--borda);padding:28px 18px;display:flex;flex-direction:column;gap:28px;position:sticky;top:0;height:100vh}
+  .marca{font:700 26px/1 var(--display);letter-spacing:-.02em;display:flex;align-items:center;gap:10px;text-decoration:none}
+  .marca svg{flex:none}
+  .menu nav{display:flex;flex-direction:column;gap:2px}
+  .menu nav a{padding:9px 12px;border-radius:8px;text-decoration:none;color:var(--apagado);display:flex;justify-content:space-between;align-items:center}
+  .menu nav a:hover{color:var(--texto);background:var(--raso)}
+  .menu nav a[aria-current]{color:var(--texto);background:var(--raso);box-shadow:inset 3px 0 0 var(--azulejo)}
+  .contador{font-size:12px;background:var(--atencao);color:#2A1C00;border-radius:999px;padding:1px 8px;font-weight:600}
+  .carteira{margin-top:auto;font-size:13px;color:var(--apagado);border-top:1px solid var(--borda);padding-top:16px}
+  .carteira strong{display:block;color:var(--texto);font-weight:500}
+  .robo{display:flex;align-items:center;gap:8px;margin-top:10px}
+  .pulso{width:8px;height:8px;border-radius:50%;background:var(--na-faixa)}
+
+  main{padding:36px 44px 64px;max-width:1240px;min-width:0}
+
+  /* topo: resultado */
+  .topo{display:grid;grid-template-columns:1.4fr 1fr;gap:40px;align-items:end;padding-bottom:32px;border-bottom:1px solid var(--borda)}
+  .topo h1{margin:0;font:500 15px/1.4 var(--corpo);color:var(--apagado)}
+  .resultado{font:700 clamp(44px,6vw,76px)/1 var(--display);letter-spacing:-.035em;margin:10px 0 14px}
+  .resultado small{font-size:.42em;color:var(--apagado);font-weight:500;letter-spacing:0;margin-left:10px}
+  .conta{display:flex;flex-wrap:wrap;gap:6px 22px;margin:0;padding:0;list-style:none;color:var(--apagado)}
+  .conta b{color:var(--texto);font-weight:600}
+  .pos{color:var(--na-faixa)} .neg{color:var(--perda)}
+  .hodl{background:var(--raso);border:1px solid var(--borda);border-radius:14px;padding:20px 22px}
+  .hodl p{margin:0;color:var(--apagado)}
+  .hodl .grande{font:700 34px/1.1 var(--display);color:var(--na-faixa);margin:6px 0 4px;letter-spacing:-.02em}
+  .barras{display:grid;gap:8px;margin-top:14px;font-size:13px}
+  .barra{display:grid;grid-template-columns:110px 1fr 86px;align-items:center;gap:10px;color:var(--apagado)}
+  .barra i{display:block;height:8px;border-radius:4px;background:var(--borda)}
+  .barra i span{display:block;height:100%;border-radius:4px}
+  .barra em{font-style:normal;text-align:right;color:var(--texto)}
+
+  /* raias */
+  .secao{margin-top:40px}
+  .secao-topo{display:flex;justify-content:space-between;align-items:baseline;gap:16px;margin-bottom:14px}
+  .secao h2{margin:0;font:700 24px/1.2 var(--display);letter-spacing:-.015em}
+  .secao-topo p{margin:0;color:var(--apagado);font-size:14px}
+  .botao{font:600 14px var(--corpo);background:var(--texto);color:var(--fundo);border:0;border-radius:999px;padding:10px 18px;cursor:pointer;text-decoration:none}
+  .botao.leve{background:transparent;color:var(--texto);box-shadow:inset 0 0 0 1px var(--borda)}
+
+  .piscina{border:1px solid var(--borda);border-radius:16px;overflow:hidden;background:linear-gradient(180deg,#112130,#0F1D28)}
+  .raia{display:grid;grid-template-columns:54px minmax(180px,1fr) minmax(0,2.1fr) minmax(230px,.95fr);align-items:center;gap:20px;padding:20px 22px 20px 0;position:relative;cursor:pointer}
+  .raia + .raia{border-top:1px dashed #2A4458}
+  .raia:hover{background:rgba(127,184,214,.04)}
+  .num{font:700 30px/1 var(--display);color:#3A5A70;text-align:center;border-right:1px solid var(--borda);align-self:stretch;display:flex;align-items:center;justify-content:center}
+  .par strong{font:600 17px/1.2 var(--corpo);display:block}
+  .par span{font-size:13px;color:var(--apagado)}
+  .status{display:inline-flex;align-items:center;gap:6px;font-size:13px;margin-top:6px;font-weight:500}
+  .status::before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor}
+  .par .s-ok{color:var(--na-faixa)} .par .s-borda,.par .s-fora{color:var(--atencao)}
+
+  /* a régua da raia */
+  .regua{position:relative;height:58px}
+  .agua{position:absolute;left:0;right:0;top:20px;height:18px;border-radius:9px;background:#0B1720}
+  .faixa{position:absolute;top:20px;height:18px;background:rgba(111,214,168,.16)}
+  .faixa::before,.faixa::after{content:"";position:absolute;left:0;right:0;height:3px;background:repeating-linear-gradient(90deg,var(--azulejo) 0 6px,transparent 6px 10px,#E4ECEF 10px 16px,transparent 16px 20px);opacity:.75}
+  .faixa::before{top:-4px} .faixa::after{bottom:-4px}
+  .fora .faixa{background:rgba(232,176,75,.10)}
+  .gatilho{position:absolute;top:14px;height:30px;border-left:1px dashed var(--apagado);opacity:.6}
+  .entrada{position:absolute;top:38px;width:1px;height:8px;background:var(--apagado)}
+  .nadador{position:absolute;top:21px;width:16px;height:16px;margin-left:-8px;border-radius:50%;background:var(--texto);box-shadow:0 0 0 4px rgba(228,236,239,.12);transition:left 1.1s cubic-bezier(.2,.8,.2,1)}
+  .fora .nadador{background:var(--atencao);box-shadow:0 0 0 4px rgba(232,176,75,.18)}
+  .rotulos{position:absolute;left:0;right:0;top:0;font-size:12px;color:var(--apagado)}
+  .rotulos span{position:absolute;transform:translateX(-50%);white-space:nowrap}
+  .rotulos .preco{color:var(--texto);font-weight:600}
+  .numeros{text-align:right}
+  .numeros b{font:700 20px/1.1 var(--display);display:block;letter-spacing:-.01em}
+  .numeros span{font-size:13px;color:var(--apagado)}
+  .auto{display:flex;gap:6px;justify-content:flex-end;margin-top:6px;flex-wrap:wrap}
+  .auto span{font-size:11.5px;border:1px solid var(--borda);border-radius:6px;padding:1px 7px;color:var(--apagado)}
+  .auto span.on{color:var(--azulejo);border-color:#2E5670}
+  .auto span:not(.on){text-decoration:line-through;opacity:.7}
+  .numeros span.linha{display:block}
+
+  .legenda{display:flex;flex-wrap:wrap;gap:18px;margin-top:12px;font-size:12.5px;color:var(--apagado)}
+  .legenda span{display:inline-flex;align-items:center;gap:7px}
+  .lg-faixa{width:22px;height:10px;border-radius:3px;background:rgba(111,214,168,.25);box-shadow:inset 0 2px 0 var(--azulejo),inset 0 -2px 0 var(--azulejo)}
+  .lg-nad{width:10px;height:10px;border-radius:50%;background:var(--texto)}
+  .lg-gat{width:0;height:12px;border-left:1px dashed var(--apagado)}
+  .lg-ent{width:1px;height:10px;background:var(--apagado)}
+
+  /* parte de baixo */
+  .duas{display:grid;grid-template-columns:1.25fr 1fr;gap:28px;margin-top:40px}
+  .bloco{background:var(--raso);border:1px solid var(--borda);border-radius:14px;padding:22px}
+  .bloco h2{margin:0 0 14px;font:700 20px/1.2 var(--display)}
+  .avisos{list-style:none;margin:0;padding:0;display:grid;gap:2px}
+  .avisos li{display:grid;grid-template-columns:auto 1fr auto;gap:12px;align-items:start;padding:12px 0;border-top:1px solid var(--borda)}
+  .avisos li:first-child{border-top:0;padding-top:0}
+  .ic{width:28px;height:28px;border-radius:8px;display:grid;place-items:center;font-size:14px;background:#1B3040}
+  .avisos p{margin:0}
+  .avisos small{color:var(--apagado);font-size:12.5px;white-space:nowrap}
+  .avisos .acao{margin-top:8px;display:flex;gap:8px}
+  .avisos .acao .botao{padding:6px 14px;font-size:13px}
+  .pede{background:rgba(232,176,75,.07);border-radius:10px;padding:12px !important;border-top:0 !important;margin-bottom:4px}
+
+  table{width:100%;border-collapse:collapse;font-size:14px}
+  th{text-align:left;font-weight:500;color:var(--apagado);font-size:12.5px;padding:0 0 8px}
+  td{padding:10px 0;border-top:1px solid var(--borda)}
+  td:not(:first-child),th:not(:first-child){text-align:right}
+  .selo{font-size:11.5px;color:var(--na-faixa);border:1px solid #2C5A49;border-radius:6px;padding:0 6px;margin-left:6px;white-space:nowrap}
+  .nota{font-size:12.5px;color:var(--apagado);margin:12px 0 0}
+
+  .exemplo{position:fixed;right:16px;bottom:16px;font-size:12px;background:#1B3040;border:1px solid var(--borda);color:var(--apagado);padding:6px 10px;border-radius:8px}
+
+  @media (max-width:1100px){
+    .raia{grid-template-columns:44px minmax(0,1fr);row-gap:12px;padding-right:18px}
+    .raia .regua,.raia .numeros{grid-column:2}
+    .numeros{text-align:left}.auto{justify-content:flex-start}
+    .duas,.topo{grid-template-columns:1fr}
+  }
+  @media (max-width:760px){
+    .app{grid-template-columns:minmax(0,1fr)}
+    .menu,main{min-width:0}
+    .menu{position:static;height:auto;flex-direction:row;align-items:center;padding:14px 16px;gap:14px;overflow-x:auto;border-right:0;border-bottom:1px solid var(--borda)}
+    .menu nav{flex-direction:row}
+    .menu nav a{white-space:nowrap}
+    .carteira{display:none}
+    .menu{max-width:100vw}
+    .col-liq{display:none}
+    .conta{gap:4px 16px}
+    main{padding:24px 16px 56px}
+    .secao-topo{flex-direction:column;align-items:flex-start}
+  }
+  @media (prefers-reduced-motion:reduce){.nadador{transition:none}}
+</style>
+</head>
+<body>
+<div class="app">
+  <aside class="menu">
+    <a class="marca" href="#" aria-label="RaiaFi, início">
+      <svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true">
+        <rect x="1" y="1" width="28" height="28" rx="8" fill="#132430" stroke="#22384A"/>
+        <path d="M6 10h18M6 20h18" stroke="#7FB8D6" stroke-width="2" stroke-dasharray="3 2"/>
+        <circle cx="17" cy="15" r="3.2" fill="#6FD6A8"/>
+      </svg>
+      RaiaFi
+    </a>
+    <nav aria-label="Principal">
+      <a href="#" aria-current="page">Painel</a>
+      <a href="#">Descobrir</a>
+      <a href="#">Laboratório</a>
+      <a href="#">Piloto automático</a>
+      <a href="#">Avisos <span class="contador">2</span></a>
+      <a href="#">Histórico</a>
+      <a href="#">Relatórios</a>
+      <a href="#">Configurações</a>
+    </nav>
+    <div class="carteira">
+      <strong>0x7a3f…c41e</strong>
+      Carteira observada, sem assinatura
+      <div class="robo"><span class="pulso"></span> Robô vigiando, a cada 5 min</div>
+    </div>
+  </aside>
+
+  <main>
+    <section class="topo" aria-labelledby="t-res">
+      <div>
+        <h1 id="t-res">Resultado líquido desde o início</h1>
+        <p class="resultado"><span class="pos">+ US$ 1.842,10</span><small>+7,4%</small></p>
+        <ul class="conta">
+          <li>Taxas recebidas <b class="pos">+2.310,40</b></li>
+          <li>Variação de preço <b class="neg">−407,05</b></li>
+          <li>Gás e swaps <b class="neg">−61,25</b></li>
+        </ul>
+      </div>
+      <div class="hodl">
+        <p>Contra só guardar as mesmas moedas</p>
+        <div class="grande">+ US$ 1.269,80</div>
+        <p>As pools renderam mais do que ficar parado.</p>
+        <div class="barras" aria-label="Capital por rede">
+          <div class="barra">BNB Chain <i><span style="width:58%;background:#E8B04B"></span></i><em>US$ 14.420</em></div>
+          <div class="barra">Robinhood <i><span style="width:24%;background:#6FD6A8"></span></i><em>US$ 5.980</em></div>
+          <div class="barra">Polygon <i><span style="width:18%;background:#9C8CF0"></span></i><em>US$ 4.470</em></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="secao" aria-labelledby="t-raias">
+      <div class="secao-topo">
+        <div>
+          <h2 id="t-raias">Suas raias</h2>
+          <p>Cada raia é uma posição. O ponto é o preço agora; a faixa com corda é onde você ganha taxa.</p>
+        </div>
+        <a class="botao" href="#">Montar nova posição</a>
+      </div>
+
+      <div class="piscina" id="piscina"></div>
+
+      <div class="legenda" aria-hidden="true">
+        <span><i class="lg-faixa"></i> Faixa ativa</span>
+        <span><i class="lg-nad"></i> Preço agora</span>
+        <span><i class="lg-gat"></i> Gatilho do Auto-Range</span>
+        <span><i class="lg-ent"></i> Preço de entrada</span>
+      </div>
+    </section>
+
+    <div class="duas">
+      <section class="bloco" aria-labelledby="t-av">
+        <h2 id="t-av">Avisos</h2>
+        <ul class="avisos">
+          <li class="pede">
+            <span class="ic" aria-hidden="true">⏳</span>
+            <div>
+              <p><b>POL/USDC está fora da faixa há 26 h.</b> Sua regra manda remontar depois de 24 h. Transação pronta, custo estimado US$ 0,40.</p>
+              <div class="acao"><a class="botao" href="#">Revisar e assinar</a><a class="botao leve" href="#">Esperar mais 24 h</a></div>
+            </div>
+            <small>agora</small>
+          </li>
+          <li>
+            <span class="ic" aria-hidden="true">↻</span>
+            <p>Auto-Range remontou <b>ETH/USDC</b> na BNB Chain: nova faixa 3.410 a 3.770. Custo US$ 1,92.</p>
+            <small>há 3 h</small>
+          </li>
+          <li>
+            <span class="ic" aria-hidden="true">＋</span>
+            <p>Auto-Compound reinvestiu US$ 38,10 de taxas em <b>BNB/USDT</b>.</p>
+            <small>ontem</small>
+          </li>
+          <li>
+            <span class="ic" aria-hidden="true">◎</span>
+            <p>Achamos uma pool melhor para USDC/USDT: Uniswap v3 na Robinhood, rendimento líquido simulado 9,8% contra 6,1% da atual.</p>
+            <small>ontem</small>
+          </li>
+        </ul>
+      </section>
+
+      <section class="bloco" aria-labelledby="t-desc">
+        <h2 id="t-desc">Para montar, pelo seu perfil</h2>
+        <table>
+          <thead><tr><th>Pool</th><th class="col-liq">Liquidez</th><th>Taxas 7d</th><th>Líquido simulado</th></tr></thead>
+          <tbody>
+            <tr><td>ETH/USDC <span class="selo">validada</span><br><small style="color:var(--apagado)">Uniswap v3, Robinhood</small></td><td class="col-liq">US$ 18,2 mi</td><td>US$ 412 mil</td><td class="pos">21,4%</td></tr>
+            <tr><td>CAKE/BNB<br><small style="color:var(--apagado)">PancakeSwap v3, BNB</small></td><td class="col-liq">US$ 6,9 mi</td><td>US$ 133 mil</td><td class="pos">14,0%</td></tr>
+            <tr><td>NVDA/USDC <span class="selo">validada</span><br><small style="color:var(--apagado)">Uniswap v4, Robinhood</small></td><td class="col-liq">US$ 3,1 mi</td><td>US$ 48 mil</td><td class="pos">11,2%</td></tr>
+            <tr><td>USDC/USDT<br><small style="color:var(--apagado)">Uniswap v3, Polygon</small></td><td class="col-liq">US$ 24,0 mi</td><td>US$ 61 mil</td><td class="pos">6,8%</td></tr>
+          </tbody>
+        </table>
+        <p class="nota">Líquido simulado: taxas menos perda de preço e custos nos últimos 30 dias, com a faixa sugerida. Simulação, não promessa.</p>
+      </section>
+    </div>
+  </main>
+</div>
+<span class="exemplo">Protótipo com dados de exemplo</span>
+
+<script>
+  // Dados de exemplo. Cada posição: faixa [min, max], preço agora, entrada, gatilhos do Auto-Range.
+  const raias = [
+    {par:"ETH/USDC", onde:"PancakeSwap v3, BNB Chain", min:3410, max:3770, preco:3602, entrada:3588, gat:[3340,3840], valor:"US$ 7.380", ganho:"+US$ 912", vs:"+23,1% contra guardar", auto:["Auto-Range","Reinvestir","Saída −15%"], on:[1,1,1], status:["s-ok","Na faixa, há 3 h"]},
+    {par:"BNB/USDT", onde:"Uniswap v3, BNB Chain", min:612, max:705, preco:699, entrada:650, gat:[598,720], valor:"US$ 7.040", ganho:"+US$ 604", vs:"+9,8% contra guardar", auto:["Auto-Range","Reinvestir","Saída −15%"], on:[1,1,0], status:["s-borda","Perto da borda de cima"]},
+    {par:"NVDA/USDC", onde:"Uniswap v4, Robinhood Chain", min:168, max:196, preco:181.4, entrada:179.2, gat:[164,200], valor:"US$ 5.980", ganho:"+US$ 388", vs:"+6,2% contra guardar", auto:["Auto-Range","Reinvestir","Saída −15%"], on:[1,1,1], status:["s-ok","Na faixa, há 6 dias"]},
+    {par:"POL/USDC", onde:"Uniswap v3, Polygon", min:0.412, max:0.468, preco:0.391, entrada:0.44, gat:null, valor:"US$ 4.470", ganho:"−US$ 62", vs:"−1,4% contra guardar", auto:["Auto-Range","Reinvestir","Saída −15%"], on:[0,1,0], status:["s-fora","Fora da faixa há 26 h"]}
+  ];
+  const fmt = v => v >= 100 ? v.toLocaleString("pt-BR",{maximumFractionDigits:0}) : v.toLocaleString("pt-BR",{maximumFractionDigits:3});
+  const piscina = document.getElementById("piscina");
+
+  raias.forEach((r, i) => {
+    const largura = r.max - r.min;
+    const lo = Math.min(r.min, r.preco, r.gat ? r.gat[0] : r.min) - largura * .55;
+    const hi = Math.max(r.max, r.preco, r.gat ? r.gat[1] : r.max) + largura * .55;
+    const pct = v => ((v - lo) / (hi - lo) * 100).toFixed(2) + "%";
+    const fora = r.preco < r.min || r.preco > r.max;
+    const el = document.createElement("article");
+    el.className = "raia" + (fora ? " fora" : "");
+    el.tabIndex = 0;
+    el.setAttribute("aria-label", `${r.par}: faixa ${fmt(r.min)} a ${fmt(r.max)}, preço ${fmt(r.preco)}, ${r.status[1]}`);
+    el.innerHTML = `
+      <div class="num" aria-hidden="true">${i + 1}</div>
+      <div class="par"><strong>${r.par}</strong><span>${r.onde}</span><br><span class="status ${r.status[0]}">${r.status[1]}</span></div>
+      <div class="regua" aria-hidden="true">
+        <div class="agua"></div>
+        <div class="faixa" style="left:${pct(r.min)};width:calc(${pct(r.max)} - ${pct(r.min)})"></div>
+        ${r.gat && r.on[0] ? `<div class="gatilho" style="left:${pct(r.gat[0])}"></div><div class="gatilho" style="left:${pct(r.gat[1])}"></div>` : ""}
+        <div class="entrada" style="left:${pct(r.entrada)}"></div>
+        <div class="nadador" data-left="${pct(r.preco)}" style="left:${pct((r.min + r.max) / 2)}"></div>
+        <div class="rotulos">
+          <span style="left:${pct(r.min)}">${fmt(r.min)}</span>
+          <span style="left:${pct(r.max)}">${fmt(r.max)}</span>
+          <span class="preco" style="left:${pct(r.preco)};top:44px">${fmt(r.preco)}</span>
+        </div>
+      </div>
+      <div class="numeros">
+        <b class="${r.ganho.startsWith("−") ? "neg" : "pos"}">${r.ganho}</b>
+        <span class="linha">${r.valor} agora</span><span class="linha">${r.vs}</span>
+        <div class="auto">${r.auto.map((a, k) => `<span class="${r.on[k] ? "on" : ""}">${a}</span>`).join("")}</div>
+      </div>`;
+    piscina.appendChild(el);
+  });
+
+  // Único movimento da página: os nadadores saem do centro da faixa e vão para o preço atual.
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    document.querySelectorAll(".nadador").forEach(n => n.style.left = n.dataset.left);
+  }));
+</script>
+</body>
+</html>

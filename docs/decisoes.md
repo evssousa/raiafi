@@ -11,3 +11,4 @@
 | 2026-12-12 | Sem Telegram por ora; avisos só na plataforma | dono |
 | 2026-12-12 | Visual "Mesa escura e calma": fundo escuro, números grandes, verde = na faixa, âmbar = fora/atenção, sem neon | escolha do dono entre 3 direções |
 | 2026-12-12 | Stack: React Router v7 + TypeScript + SQLite (`node:sqlite`) + wagmi/viem + cliente MCP | mesmo padrão dos sites; fácil de levar para a VPS |
+| 2026-12-12 | Protótipo v1 recusado ("simples, nada tecnológico"); v2 com cara de centro de controle: grade técnica e luz de piscina no fundo, painéis de vidro, fontes Sora/Geist, gráfico patrimônio x só guardar com remontagens, anel de tempo na faixa, medidor de perda, seletor de modo do robô, raias como gráfico de 48 h, cores de rede validadas para daltonismo | pedido do dono por algo mais tecnológico e atrativo, ainda organizado |
