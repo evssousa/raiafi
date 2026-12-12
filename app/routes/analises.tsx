@@ -1,69 +1,111 @@
 import { Link, useSearchParams } from "react-router";
 import type { Route } from "./+types/analises";
 import { Atualizar } from "~/components/Atualizar";
-import { BarrasDia } from "~/components/BarrasDia";
+import { BarrasDia, type Ponto } from "~/components/BarrasDia";
 import { Dica } from "~/components/Dica";
 import { lerAjustes, listarCarteiras, listarOcultas } from "~/lib/config.server";
 import { classe, sinal, usd } from "~/lib/formato";
-import { ganhosPorDia, poolsParaGanhos } from "~/lib/ganhos.server";
+import { ganhosComEstimativa, inicioDoMes } from "~/lib/ganhos-mes.server";
+import { inicioDoDia } from "~/lib/ganhos.server";
 import { posicoesMontadas } from "~/lib/revert/dados.server";
 
 export const meta = () => [{ title: "Ganhos por dia · RaiaFi" }];
+
+const DIA = 24 * 3600 * 1000;
 
 export async function loader() {
   const ajustes = lerAjustes();
   const carteiras = listarCarteiras();
   const lidas = await Promise.all(carteiras.map((c) => posicoesMontadas(c.endereco, ajustes.redes, listarOcultas())));
-  const posicoes = lidas.flatMap((l) => l.posicoes);
-  const dias = ganhosPorDia(poolsParaGanhos(posicoes), 30);
-  const soma = (n: number) => {
-    const ds = dias.slice(0, n);
-    return { taxas: ds.reduce((a, d) => a + d.taxas, 0), moedas: ds.reduce((a, d) => a + d.moedas, 0), total: ds.reduce((a, d) => a + d.total, 0), n: ds.length };
-  };
-  const comTaxa = dias.filter((d) => !d.desde);
-  return {
-    semCarteira: carteiras.length === 0,
-    dias,
-    s7: soma(7),
-    s30: soma(30),
-    mediaTaxas: comTaxa.length ? comTaxa.reduce((a, d) => a + d.taxas, 0) / comTaxa.length : null,
-    velho: lidas.some((l) => l.velho),
-  };
+  const hoje = inicioDoDia(Date.now());
+  const mes = inicioDoMes();
+  // série desde o dia 1 do mês (ou 7 dias atrás, se o mês começou há menos de 7 dias)
+  const desde = Math.min(mes, hoje - 6 * DIA);
+  const dias = await ganhosComEstimativa(lidas.flatMap((l) => l.posicoes), desde);
+  // todos os dias do mês até hoje, com ou sem pools, para os gráficos
+  const calendario: string[] = [];
+  for (let t = mes; t <= hoje; t = inicioDoDia(t + DIA + 3600 * 1000)) {
+    const x = new Date(t);
+    calendario.push(`${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, "0")}-${String(x.getDate()).padStart(2, "0")}`);
+  }
+  return { semCarteira: carteiras.length === 0, dias, hoje, mes, calendario, velho: lidas.some((l) => l.velho), nomeMes: new Date(mes).toLocaleDateString("pt-BR", { month: "long" }) };
 }
+
+type Dados = Route.ComponentProps["loaderData"];
+type Campo = "taxas" | "moedas" | "total";
 
 const dm = (dia: string) => `${dia.slice(8, 10)}/${dia.slice(5, 7)}`;
 const hora = (t: number) => new Date(t).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
 
-function Kpi({ titulo, v, sub, dica }: { titulo: string; v: { taxas: number; moedas: number; total: number; n?: number } | null; sub?: string; dica?: string }) {
+function periodos(d: Dados) {
+  const soma = (filtro: (inicio: number) => boolean) => {
+    const ds = d.dias.filter((x) => filtro(x.inicio));
+    return {
+      taxas: ds.reduce((a, x) => a + x.taxas, 0),
+      moedas: ds.reduce((a, x) => a + x.moedas, 0),
+      gas: ds.reduce((a, x) => a + x.gas, 0),
+      total: ds.reduce((a, x) => a + x.total, 0),
+      n: ds.length,
+      estimado: ds.some((x) => x.estimado),
+    };
+  };
+  return {
+    hoje: soma((i) => i === d.hoje),
+    ontem: soma((i) => i === d.hoje - DIA || (i < d.hoje && i > d.hoje - DIA - 7200 * 1000)),
+    semana: soma((i) => i > d.hoje - 7 * DIA),
+    mes: soma((i) => i >= d.mes),
+  };
+}
+
+const COR = {
+  taxas: () => "#3AA8E8",
+  moedas: () => "#F08A3C",
+  total: (v: number) => (v >= 0 ? "#3DD68C" : "#F0605D"),
+};
+
+function Bloco({ d, campo, titulo, dica, children }: { d: Dados; campo: Campo; titulo: string; dica: string; children?: React.ReactNode }) {
+  const p = periodos(d);
+  const porDia = new Map(d.dias.map((x) => [x.dia, x]));
+  const pontos: Ponto[] = d.calendario.map((dia) => {
+    const x = porDia.get(dia);
+    return { dia, v: x ? x[campo] : null, estimado: x?.estimado };
+  });
+  const comDados = d.dias.filter((x) => x.inicio >= d.mes);
+  const linhas: [string, { [k in Campo]: number } & { n: number; estimado: boolean }][] = [
+    ["Hoje", p.hoje],
+    ["Ontem", p.ontem],
+    ["Últimos 7 dias", p.semana],
+  ];
   return (
-    <div className="c kpi">
-      <div className="lb">{titulo}{dica && <Dica texto={dica} />}</div>
-      {v ? (
-        <>
-          <div className={`v ${classe(v.total)}`}>{sinal(v.total)}</div>
-          <p>taxas <span className="up">{sinal(v.taxas)}</span> · moedas <span className={classe(v.moedas)}>{sinal(v.moedas)}</span></p>
-          {sub && <p className="dim" style={{ fontSize: 12 }}>{sub}</p>}
-        </>
-      ) : (
-        <><div className="v dim">—</div><p>{sub ?? "ainda sem medição"}</p></>
-      )}
+    <div className={`c bloco b-${campo}`}>
+      <div className="lb">{titulo}<Dica texto={dica} /></div>
+      <div className={`v ${campo === "taxas" ? "up" : classe(p.mes[campo])}`}>{p.mes.n ? sinal(p.mes[campo]) : "—"}</div>
+      <p className="dim">em {d.nomeMes}{p.mes.estimado && " · parte estimada"}</p>
+      <div className="lines">
+        {linhas.map(([nome, v]) => (
+          <div key={nome}><span>{nome}</span><b className={v.n ? (campo === "taxas" ? "up" : classe(v[campo])) : "dim"}>{v.n ? sinal(v[campo]) : "—"}</b></div>
+        ))}
+        {campo === "taxas" && comDados.length > 0 && (
+          <div><span>Média por dia</span><b className="up">{sinal(p.mes.taxas / comDados.length)}</b></div>
+        )}
+      </div>
+      {children}
+      <BarrasDia pontos={pontos} cor={COR[campo]} rotulo={titulo} />
     </div>
   );
 }
 
 export default function Analises({ loaderData: d }: Route.ComponentProps) {
   const [sp] = useSearchParams();
-  const hoje = d.dias[0];
-  const escolhido = d.dias.find((x) => x.dia === sp.get("dia")) ?? hoje;
-  const primeiro = d.dias[d.dias.length - 1];
+  const escolhido = d.dias.find((x) => x.dia === sp.get("dia")) ?? d.dias[0];
+  const p = periodos(d);
+  const doMes = d.dias.filter((x) => x.inicio >= d.mes);
   return (
     <>
       <div className="top">
         <div>
           <h1>Ganhos por dia</h1>
-          <div className="lb">
-            {primeiro ? `medido pelo RaiaFi desde ${dm(primeiro.dia)}${primeiro.desde ? ` às ${hora(primeiro.desde)}` : ""}` : "o RaiaFi começa a medir na primeira leitura"} · sem as pools ocultas
-          </div>
+          <div className="lb">{d.nomeMes} até hoje · sem as pools ocultas</div>
         </div>
         <div className="acts">
           <Atualizar prefixo="det:" />
@@ -73,31 +115,22 @@ export default function Analises({ loaderData: d }: Route.ComponentProps) {
       {d.semCarteira && <div className="note">Nenhuma carteira observada. <Link to="/ajustes" className="up">Adicione o endereço público em Ajustes.</Link></div>}
       {d.velho && <div className="note w" style={{ marginBottom: 14 }}>O Revert não respondeu; a conta de hoje fecha na próxima leitura.</div>}
 
-      <div className="g4">
-        <Kpi titulo={hoje?.desde ? `Hoje, desde ${hora(hoje.desde)}` : "Hoje"} v={hoje ?? null} dica="Quanto as pools ganharam ou perderam hoje: taxas recebidas mais a subida ou descida das moedas, já tirando o gás." />
-        <Kpi titulo="Últimos 7 dias" v={d.s7.n ? d.s7 : null} sub={d.s7.n && d.s7.n < 7 ? `só ${d.s7.n === 1 ? "1 dia medido" : `${d.s7.n} dias medidos`} até agora` : undefined} />
-        <Kpi titulo="Últimos 30 dias" v={d.s30.n ? d.s30 : null} sub={d.s30.n && d.s30.n < 30 ? `só ${d.s30.n === 1 ? "1 dia medido" : `${d.s30.n} dias medidos`} até agora` : undefined} />
-        <div className="c kpi">
-          <div className="lb">Taxas por dia, em média<Dica texto="Média das taxas nos dias medidos inteiros. É o ritmo de faturamento das pools, sem contar a variação das moedas." /></div>
-          <div className="v up">{d.mediaTaxas !== null ? sinal(d.mediaTaxas) : "—"}</div>
-          <p>{d.mediaTaxas !== null ? `uns ${usd(d.mediaTaxas * 30, 0)} por mês nesse ritmo` : "precisa de um dia inteiro medido"}</p>
-        </div>
+      <div className="g3 blocos">
+        <Bloco d={d} campo="taxas" titulo="Taxas" dica="O que as pools pagaram para você pelas trocas feitas com o seu dinheiro. Só sobe." />
+        <Bloco d={d} campo="moedas" titulo="Subida e descida das moedas" dica="Quanto as moedas que estão nas pools valorizaram ou desvalorizaram, incluindo a perda impermanente. Sobe e desce com o mercado." />
+        <Bloco d={d} campo="total" titulo="Resultado (os dois juntos)" dica="Taxas mais a subida ou descida das moedas, menos o gás pago nas transações. É o quanto você ganhou ou perdeu de verdade.">
+          <div className="conta">
+            <span className="up">{sinal(p.mes.taxas)}</span><i>taxas</i>
+            <span className={classe(p.mes.moedas)}>{sinal(p.mes.moedas)}</span><i>moedas</i>
+            <span className="down">{sinal(-p.mes.gas)}</span><i>gás</i>
+          </div>
+        </Bloco>
       </div>
 
-      <div className="c" style={{ marginTop: 18 }}>
-        <div className="ch">
-          <h3>Últimos 30 dias</h3>
-          <span className="r lb">passe o mouse ou toque num dia</span>
-        </div>
-        {d.dias.length ? (
-          <BarrasDia dias={[...d.dias].reverse()} />
-        ) : (
-          <p className="dim" style={{ margin: 0 }}>Ainda não há medição. O RaiaFi guarda uma foto dos números a cada leitura; o primeiro dia aparece assim que você abrir o Painel.</p>
-        )}
-        <p className="dim" style={{ fontSize: 12.5, margin: "12px 0 0" }}>
-          <b className="mut">Taxas</b>: o que as pools pagaram no dia. <b className="mut">Moedas</b>: quanto as moedas que estão nas pools subiram ou caíram de preço no dia (inclui a perda impermanente).
-          O Revert só informa o acumulado, então o RaiaFi mede a partir da primeira vez que é aberto; dias em que ele ficou fechado aparecem juntos no dia seguinte.
-        </p>
+      <div className="note" style={{ margin: "16px 0 0" }}>
+        O Revert só informa o total acumulado de cada pool. A partir da primeira vez que o RaiaFi é aberto, ele <b>mede</b> a cada leitura. Os dias anteriores são <b>estimados</b> (barra mais clara):
+        o valor das moedas vem do preço de hora em hora da pool, as taxas são repartidas pelas horas em que o preço estava na faixa, e o gás é exato.
+        Pools já encerradas não entram, porque o Revert não lista posições fechadas.
       </div>
 
       {escolhido && (
@@ -105,13 +138,14 @@ export default function Analises({ loaderData: d }: Route.ComponentProps) {
           <div className="c tw">
             <table className="dense">
               <thead>
-                <tr><th>Dia</th><th>Taxas<Dica t="taxas" /></th><th>Moedas<Dica texto="Subida ou descida do preço das moedas que estão nas pools, no dia." /></th><th>Gás<Dica t="gas" /></th><th>Total</th></tr>
+                <tr><th>Dia</th><th>Taxas</th><th>Moedas</th><th>Gás<Dica t="gas" /></th><th>Resultado</th></tr>
               </thead>
               <tbody>
                 {d.dias.map((x) => (
                   <tr key={x.dia} className={`click ${x.dia === escolhido.dia ? "sel" : ""}`}>
                     <td>
                       <Link to={`?dia=${x.dia}`} preventScrollReset className="m">{dm(x.dia)}</Link>
+                      {x.estimado && <small className="tag est">estimado</small>}
                       {x.desde && <small className="dim"> desde {hora(x.desde)}</small>}
                       {x.diasJuntos > 1 && <small className="dim"> ({x.diasJuntos} dias juntos)</small>}
                     </td>
@@ -121,20 +155,31 @@ export default function Analises({ loaderData: d }: Route.ComponentProps) {
                     <td className={`m ${classe(x.total)}`}><b>{sinal(x.total)}</b></td>
                   </tr>
                 ))}
+                {doMes.length > 0 && (
+                  <tr className="soma">
+                    <td>Total de {d.nomeMes}</td>
+                    <td className="m up">{sinal(p.mes.taxas)}</td>
+                    <td className={`m ${classe(p.mes.moedas)}`}>{sinal(p.mes.moedas)}</td>
+                    <td className="m dim">{sinal(-p.mes.gas)}</td>
+                    <td className={`m ${classe(p.mes.total)}`}><b>{sinal(p.mes.total)}</b></td>
+                  </tr>
+                )}
               </tbody>
             </table>
           </div>
           <div className="c">
             <h3 style={{ marginBottom: 12 }}>Pools em {dm(escolhido.dia)}</h3>
             <ul className="ops">
-              {escolhido.pools.map((p) => (
-                <li key={p.chave} style={{ gridTemplateColumns: "1fr auto" }}>
-                  <Link to={p.url}>
-                    <b>{p.par}</b>{p.nova && <small className="dim"> montada no dia</small>}
+              {escolhido.pools.map((g) => (
+                <li key={g.chave} style={{ gridTemplateColumns: "1fr auto" }}>
+                  <Link to={g.url}>
+                    <b>{g.par}</b>
+                    {g.nova && <small className="dim"> montada no dia</small>}
+                    {g.estimado && <small className="dim"> · estimado</small>}
                     <br />
-                    <small className="dim">taxas <span className="up">{sinal(p.taxas)}</span> · moedas <span className={classe(p.moedas)}>{sinal(p.moedas)}</span></small>
+                    <small className="dim">taxas <span className="up">{sinal(g.taxas)}</span> · moedas <span className={classe(g.moedas)}>{sinal(g.moedas)}</span>{g.gas > 0 && ` · gás ${usd(-g.gas)}`}</small>
                   </Link>
-                  <b className={`m ${classe(p.total)}`}>{sinal(p.total)}</b>
+                  <b className={`m ${classe(g.total)}`}>{sinal(g.total)}</b>
                 </li>
               ))}
             </ul>

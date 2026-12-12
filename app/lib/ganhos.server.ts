@@ -7,7 +7,7 @@ import type { Posicao } from "./revert/dados.server";
 const DEZ_MIN = 10 * 60 * 1000;
 const DIA = 24 * 3600 * 1000;
 
-type Foto = { chave: string; em: number; valor: number; taxas: number; resultado: number; gas: number; investido: number };
+export type Foto = { chave: string; em: number; valor: number; taxas: number; resultado: number; gas: number; investido: number };
 
 export function registrarFotos(posicoes: Posicao[]) {
   const d = banco();
@@ -33,7 +33,7 @@ const chaveDia = (t: number) => {
   return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, "0")}-${String(x.getDate()).padStart(2, "0")}`;
 };
 
-export type GanhoPool = { chave: string; par: string; url: string; taxas: number; moedas: number; gas: number; total: number; nova: boolean };
+export type GanhoPool = { chave: string; par: string; url: string; taxas: number; moedas: number; gas: number; total: number; nova: boolean; estimado: boolean };
 export type GanhoDia = {
   dia: string; // AAAA-MM-DD
   inicio: number;
@@ -45,30 +45,50 @@ export type GanhoDia = {
   desde: number | null;
   /** o dia soma mais de um dia (o RaiaFi ficou fechado) */
   diasJuntos: number;
+  /** parte do dia veio de estimativa (antes de o RaiaFi começar a medir) */
+  estimado: boolean;
   pools: GanhoPool[];
 };
 
-type PoolInfo = { chave: string; par: string; url: string; montadaEm: number };
+export type PoolInfo = { chave: string; par: string; url: string; montadaEm: number };
+/** Foto calculada (não medida): usada para os dias antes de o RaiaFi começar a medir. */
+export type FotoEstimada = Pick<Foto, "em" | "taxas" | "resultado" | "gas"> & { estimada: boolean };
 
-/** Ganhos dia a dia das pools informadas (as ocultas ficam de fora antes de chamar). */
-export function ganhosPorDia(pools: PoolInfo[], dias = 30): GanhoDia[] {
+/** Primeira foto medida de cada pool (o que vem antes disso precisa ser estimado). */
+export function primeirasFotos(chaves: string[]): Map<string, Foto> {
+  const st = banco().prepare("SELECT * FROM fotos WHERE chave = ? ORDER BY em LIMIT 1");
+  const m = new Map<string, Foto>();
+  for (const c of chaves) {
+    const f = st.get(c) as Foto | undefined;
+    if (f) m.set(c, f);
+  }
+  return m;
+}
+
+/**
+ * Ganhos dia a dia, de `desde` (meia-noite) até hoje, das pools informadas (sem as ocultas).
+ * `estimadas`: fotos calculadas para antes da primeira foto medida de cada pool.
+ */
+export function ganhosPorDia(pools: PoolInfo[], desde: number, estimadas: Map<string, FotoEstimada[]> = new Map()): GanhoDia[] {
   if (!pools.length) return [];
   const d = banco();
   const hoje = inicioDoDia(Date.now());
-  const janela = hoje - (dias - 1) * DIA;
-  const porChave = new Map<string, Foto[]>();
+  const janela = inicioDoDia(desde);
+  const porChave = new Map<string, FotoEstimada[]>();
   const antes = d.prepare("SELECT * FROM fotos WHERE chave = ? AND em < ? ORDER BY em DESC LIMIT 1");
   const dentro = d.prepare("SELECT * FROM fotos WHERE chave = ? AND em >= ? ORDER BY em");
   for (const p of pools) {
-    const base = antes.get(p.chave, janela) as Foto | undefined;
-    porChave.set(p.chave, [...(base ? [base] : []), ...(dentro.all(p.chave, janela) as Foto[])]);
+    const reais = [...[antes.get(p.chave, janela) as Foto | undefined].filter((x): x is Foto => !!x), ...(dentro.all(p.chave, janela) as Foto[])].map((f) => ({ ...f, estimada: false }));
+    const primeiraReal = reais[0]?.em ?? Infinity;
+    const est = (estimadas.get(p.chave) ?? []).filter((f) => f.em < primeiraReal);
+    porChave.set(p.chave, [...est, ...reais].sort((a, b) => a.em - b.em));
   }
   const saida: GanhoDia[] = [];
   for (let ini = janela; ini <= hoje; ini += DIA) {
-    // horário de verão não existe mais no Brasil, mas recalculamos o início para não acumular erro
+    // recalcula a meia-noite a cada dia para não acumular erro de horário
     const inicio = inicioDoDia(ini + 3600 * 1000);
     const fim = inicio + DIA;
-    const dia: GanhoDia = { dia: chaveDia(inicio), inicio, taxas: 0, moedas: 0, gas: 0, total: 0, desde: null, diasJuntos: 1, pools: [] };
+    const dia: GanhoDia = { dia: chaveDia(inicio), inicio, taxas: 0, moedas: 0, gas: 0, total: 0, desde: null, diasJuntos: 1, estimado: false, pools: [] };
     for (const p of pools) {
       const fs = porChave.get(p.chave) ?? [];
       const doDia = fs.filter((f) => f.em >= inicio && f.em < fim);
@@ -77,10 +97,14 @@ export function ganhosPorDia(pools: PoolInfo[], dias = 30): GanhoDia[] {
       const anterior = [...fs].reverse().find((f) => f.em < inicio);
       let base: Pick<Foto, "taxas" | "resultado" | "gas"> = { taxas: 0, resultado: 0, gas: 0 };
       let nova = false;
+      let estimado = ult.estimada;
       if (anterior) {
         const juntos = Math.round((inicioDoDia(ult.em) - inicioDoDia(anterior.em)) / DIA);
         dia.diasJuntos = Math.max(dia.diasJuntos, juntos);
         base = anterior;
+        // a foto "zero" da montagem é exata; as outras estimadas não
+        if (anterior.estimada && (anterior.taxas !== 0 || anterior.resultado !== 0 || anterior.gas !== 0)) estimado = true;
+        if (anterior.estimada && anterior.taxas === 0 && anterior.resultado === 0 && anterior.gas === 0) nova = true;
       } else if (p.montadaEm * 1000 >= inicio) {
         nova = true; // montada neste dia: conta tudo desde a montagem
       } else {
@@ -88,12 +112,13 @@ export function ganhosPorDia(pools: PoolInfo[], dias = 30): GanhoDia[] {
         dia.desde = dia.desde === null ? doDia[0].em : Math.min(dia.desde, doDia[0].em);
       }
       const taxas = ult.taxas - base.taxas, gas = ult.gas - base.gas, total = ult.resultado - base.resultado;
-      const g: GanhoPool = { chave: p.chave, par: p.par, url: p.url, taxas, gas, total, moedas: total - taxas + gas, nova };
+      const g: GanhoPool = { chave: p.chave, par: p.par, url: p.url, taxas, gas, total, moedas: total - taxas + gas, nova, estimado };
       dia.pools.push(g);
       dia.taxas += g.taxas;
       dia.gas += g.gas;
       dia.total += g.total;
       dia.moedas += g.moedas;
+      dia.estimado ||= estimado;
     }
     if (dia.pools.length) {
       dia.pools.sort((a, b) => b.total - a.total);

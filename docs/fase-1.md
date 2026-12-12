@@ -122,6 +122,12 @@ pergunta, exemplo em dólar que muda enquanto digita e usa os números do dono (
 limite hoje, quanto em dólar dispara o aviso do total). Filtros do Descobrir, slippage e keeper ficam em
 "Avançado". Padrão passou a ser o perfil Equilibrado (50% por pool, −15% por pool, −10% no total).
 
+Ganhos por dia (2026-12-12): `ganhos.server.ts` (fotos e conta dia a dia) e `ganhos-mes.server.ts`
+(estimativa dos dias antes da primeira foto). Conferido com os dados do dono: a soma das taxas estimadas
+por dia bate com o total do Revert (BTW 1,41 + 3,65 = 5,06; EVAA 0,48 + 1,85 = 2,33) e a soma dos
+resultados fecha com o resultado atual por centavos. O Revert não lista posições encerradas, então pools
+fechadas antes não entram no mês.
+
 Com uma cópia dos dados reais do dono (6 pools em BNB, Polygon e Robinhood): 29 de 30 contas fecharam.
 A única diferença era a WMATIC/OC (US$ 0,02 na pool, taxas coletadas no passado), explicada acima.
 
