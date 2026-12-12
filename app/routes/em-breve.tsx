@@ -2,8 +2,8 @@ import { Link, useLocation } from "react-router";
 
 const TELAS: Record<string, [string, string, number]> = {
   laboratorio: ["Laboratório", "Testa regras de faixa e de remontagem com os dados reais dos últimos 30 dias e dá o selo validada.", 2],
-  analises: ["Análises", "Quanto cada pool rendeu, quanto custou e por quê, separado por rede.", 5],
-  relatorios: ["Relatórios", "Resultado mês a mês em PDF. Por enquanto, as pools e o histórico já saem em CSV (botão Exportar em Pools e em Histórico).", 5],
+  analises: ["Análises", "Quanto cada pool rendeu, quanto custou e por quê, separado por rede.", 3],
+  relatorios: ["Relatórios", "Resultado mês a mês em PDF. Por enquanto, as pools e o histórico já saem em CSV (botão Exportar em Pools e em Histórico).", 3],
 };
 
 export const meta = () => [{ title: "Em breve · RaiaFi" }];

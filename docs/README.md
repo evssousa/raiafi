@@ -38,11 +38,12 @@ Legenda: ✅ feito · 🔄 em andamento · ⏳ próximo · 💤 depois · ❓ es
 | 0 | Plano completo ([plano.md](plano.md)) | ✅ |
 | 0 | Protótipo: v1 recusada (simples demais); v2 (cara de IA); v3 (perdeu informação); v4 no molde do Pool Desk, todas as telas ([prototipo-layout.html](prototipo-layout.html)) | ✅ v4 aprovada em 2026-12-12 |
 | 1 | Esqueleto local (React Router + SQLite), cliente do Revert, Ajustes, Painel, Pools, Pool, Descobrir (só leitura) | 🔄 pronto e testado com carteira pública; falta testar com a carteira do dono |
-| 2 | Laboratório (faixas e estratégias, selo "validada") | 💤 |
-| 3 | MetaMask e ações assinadas (montar, coletar, reinvestir, remontar, sacar) | 💤 |
-| 4 | Piloto automático (Auto-Range, Auto-Compound, Auto-Exit), robô local, avisos, limites de risco | 💤 |
-| 5 | Histórico, Análise, Relatórios, ações tokenizadas | 💤 |
-| 6 | GitHub privado + VPS com login | 💤 |
+| 2 | Laboratório (faixas e estratégias, selo "validada") — só leitura | ⏳ |
+| 3 | Análises e Relatórios mensais, ações tokenizadas (só acompanhar) — só leitura | 💤 |
+| 4 | Robô em modo sombra: anota o que faria, sem assinar — só leitura | 💤 |
+| 5 | MetaMask e ações assinadas (montar, coletar, reinvestir, remontar, sacar) | 💤 |
+| 6 | Piloto automático (Auto-Range, Auto-Compound, Auto-Exit), limites de risco ativos | 💤 |
+| 7 | GitHub privado + VPS com login | 💤 |
 
 ## Próximos passos
 
@@ -52,11 +53,12 @@ Legenda: ✅ feito · 🔄 em andamento · ⏳ próximo · 💤 depois · ❓ es
    confirmar o explorador de blocos da Robinhood Chain.
 3. Fase 2: Laboratório (simulação de faixas com `simulate_position_range`, selo "validada", coluna
    "Simulado 30 dias" no Descobrir). Só Uniswap por enquanto (PancakeSwap sem histórico no Revert).
-4. Fase 3: MetaMask e ações assinadas.
+4. Fase 3: Análises e Relatórios. Fase 4: robô em modo sombra. Só depois (fase 5) a MetaMask.
 
 ## Pendências suas
 
 - Registrar raiafi.app e raiafi.com.br quando decidir (conferidos livres em 2026-12-12).
 - Reiniciar o `npm run dev` (Ctrl+C e de novo) para carregar as páginas novas e dizer se os números
-  batem com o site do Revert (botão "Ver no Revert"). As pools pequenas já foram ocultadas. Para a fase 3, criar uma **carteira separada** só para o RaiaFi.
-- Definir o capital inicial e a perda máxima (ficam em Ajustes e limites; dá para mudar depois).
+  batem com o site do Revert (botão "Ver no Revert"). As pools pequenas já foram ocultadas. Para a fase 5 (MetaMask), criar uma **carteira separada** só para o RaiaFi.
+- Em **Ajustes e limites**, escolher um perfil (Cuidadoso, Equilibrado ou Ousado) e dizer se as
+  explicações ficaram claras. Hoje está no Equilibrado; dá para mudar quando quiser.

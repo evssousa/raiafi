@@ -21,7 +21,7 @@ export const AJUSTES_PADRAO: Ajustes = {
   redes: ["bnb", "polygon", "robinhood"],
   moedas: ["ETH", "WETH", "BNB", "WBNB", "POL", "WPOL", "USDC", "USDT", "USDG", "BTCB", "WBTC"],
   capitalMax: 15000,
-  porPoolPct: 70,
+  porPoolPct: 50, // perfil "Equilibrado" de Ajustes
   perdaPosicaoPct: 15,
   perdaTotalPct: 10,
   slippagePct: 0.5,

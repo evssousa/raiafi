@@ -69,7 +69,7 @@ export default function Guia({ loaderData }: Route.ComponentProps) {
 
       <h2>Cuidados</h2>
       <ul>
-        <li><b>Frase-semente e chave privada não saem da MetaMask.</b> O RaiaFi nunca pede, vê nem guarda. Quando as ações chegarem (fase 3), você vai aprovar cada uma dentro da própria MetaMask.</li>
+        <li><b>Frase-semente e chave privada não saem da MetaMask.</b> O RaiaFi nunca pede, vê nem guarda. Quando as ações chegarem (só depois de todas as partes de leitura), você vai aprovar cada uma dentro da própria MetaMask.</li>
         <li><b>Nota, APR e simulação são leituras do passado</b>, não promessa. Comece com valor pequeno e em pools de moedas que você aceitaria segurar.</li>
         <li><b>Pool fora da faixa não perde o dinheiro</b>, mas para de render e fica com uma moeda só.</li>
       </ul>

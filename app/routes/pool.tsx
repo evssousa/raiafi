@@ -66,9 +66,9 @@ export default function Pool({ loaderData: d }: Route.ComponentProps) {
             {p.oculta ? "Mostrar nos totais" : "Ocultar"}
           </Acao>
           <a className="b g" href={`https://revert.finance/account/${d.carteira}`} target="_blank" rel="noreferrer noopener" title={`Abre a carteira no site do Revert; procure a posição #${p.id}`}>Ver no Revert ↗</a>
-          <button className="b g" disabled title="Chega na fase 3, assinando na MetaMask">Remontar</button>
-          <button className="b g" disabled title="Chega na fase 3">Aumentar</button>
-          <button className="b g" disabled title="Chega na fase 3">Retirar parte</button>
+          <button className="b g" disabled title="Chega depois das fases só de leitura, assinando na MetaMask">Remontar</button>
+          <button className="b g" disabled title="Chega depois das fases só de leitura">Aumentar</button>
+          <button className="b g" disabled title="Chega depois das fases só de leitura">Retirar parte</button>
         </div>
       </div>
       {p.oculta && <div className="note w" style={{ marginBottom: 14 }}>Esta pool está <b>oculta</b>: não entra nos totais nem aparece no Painel.</div>}

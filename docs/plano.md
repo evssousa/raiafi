@@ -131,10 +131,14 @@ Pastas previstas: `app/` (telas), `app/lib/revert/` (cliente MCP + tipos), `app/
 | 0 | Docs, nome, protótipo do visual | não |
 | 1 | Esqueleto local; cliente do Revert; Configurações (carteiras observadas por endereço, redes); Painel e Pool com posições reais; Descobrir; cache no SQLite | não (só leitura) |
 | 2 | Laboratório: faixas e estratégias; selo "validada"; sugestão de faixa em Descobrir | não |
-| 3 | Conectar MetaMask; Montar posição (com swap para a proporção); coletar, reinvestir, remontar, sacar; tela de revisão; lista de contratos | sim, cada ação assinada pelo dono |
-| 4 | Piloto automático (Auto-Range, Auto-Compound, Auto-Exit); robô local com regras vigiadas; central de avisos; regras de risco ativas | sim, dentro dos limites |
-| 5 | Histórico, Análise, Relatórios mensais; ações tokenizadas | — |
-| 6 | GitHub privado + VPS com login | — |
+| 3 | Análises (por pool e por rede) e Relatórios mensais; ações tokenizadas (só acompanhar) | não |
+| 4 | Robô em **modo sombra**: segue as regras e anota o que faria (remontar, coletar, sair), sem assinar nada; compara o resultado imaginado com o real | não |
+| 5 | Conectar MetaMask; Montar posição (com swap para a proporção); coletar, reinvestir, remontar, sacar; tela de revisão; lista de contratos | sim, cada ação assinada pelo dono |
+| 6 | Piloto automático (Auto-Range, Auto-Compound, Auto-Exit); robô local com regras vigiadas; regras de risco ativas | sim, dentro dos limites |
+| 7 | GitHub privado + VPS com login | — |
+
+Regra do dono (2026-12-12): **tudo o que dá para fazer só lendo vem antes** de qualquer coisa que acione a
+MetaMask. Histórico, central de avisos e CSV já saíram na fase 1.
 | depois | Solana; Telegram; histórico mais longo para o Laboratório | — |
 
 Primeiro teste com dinheiro: valor pequeno, uma pool de moeda estável (risco baixo), uma rede.

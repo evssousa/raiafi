@@ -204,7 +204,7 @@ export default function Painel({ loaderData: d }: Route.ComponentProps) {
           </div>
           <div className="c">
             <div className="ch"><h3>Robô</h3><span className="r tag">Fase 4</span></div>
-            <div className="modo" aria-label="Modo do robô (chega na fase 4)">
+            <div className="modo" aria-label="Modo do robô: na fase 4 ele começa observando e anotando o que faria">
               <button disabled className="on">Só observa</button>
               <button disabled>Você assina</button>
               <button disabled>Automático</button>

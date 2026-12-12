@@ -1,7 +1,9 @@
 import { Form, useActionData, useNavigation } from "react-router";
 import type { Route } from "./+types/ajustes";
+import { Limites } from "~/components/Limites";
 import { RedeP, Tk } from "~/components/Tokens";
-import { adicionarCarteira, ajustesDoFormulario, ENDERECO, lerAjustes, listarCarteiras, removerCarteira, salvarAjustes } from "~/lib/config.server";
+import { adicionarCarteira, ajustesDoFormulario, ENDERECO, lerAjustes, listarCarteiras, listarOcultas, removerCarteira, salvarAjustes } from "~/lib/config.server";
+import { posicoesMontadas } from "~/lib/revert/dados.server";
 import { naoSugerir, voltarASugerir } from "~/lib/avisos.server";
 import { limparCache } from "~/lib/db.server";
 import { conferirOrigem } from "~/lib/seguranca.server";
@@ -9,8 +11,30 @@ import { REDES, type Rede } from "~/lib/redes";
 
 export const meta = () => [{ title: "Ajustes e limites · RaiaFi" }];
 
-export function loader() {
-  return { ajustes: lerAjustes(), carteiras: listarCarteiras(), dispensadas: naoSugerir().size };
+export async function loader() {
+  const ajustes = lerAjustes();
+  const carteiras = listarCarteiras();
+  return { ajustes, carteiras, dispensadas: naoSugerir().size, hoje: await situacaoDeHoje(carteiras.map((c) => c.endereco), ajustes.redes) };
+}
+
+/** Números de hoje para os exemplos dos limites. Se o Revert não responder, a tela funciona sem eles. */
+async function situacaoDeHoje(enderecos: string[], redes: ReturnType<typeof lerAjustes>["redes"]) {
+  if (!enderecos.length) return null;
+  try {
+    const ocultas = listarOcultas();
+    const lidas = await Promise.all(enderecos.map((e) => posicoesMontadas(e, redes, ocultas)));
+    const abertas = lidas.flatMap((l) => l.posicoes).filter((p) => !p.oculta && p.status !== "fechada");
+    const investido = abertas.reduce((a, p) => a + p.investido, 0);
+    const resultado = abertas.reduce((a, p) => a + p.resultado, 0);
+    return {
+      valor: abertas.reduce((a, p) => a + p.valor, 0),
+      investido,
+      perdaPct: investido > 0 ? Math.max(0, (-resultado / investido) * 100) : 0,
+      pools: abertas.map((p) => ({ par: p.par.join("/"), pct: p.resultadoPct })),
+    };
+  } catch {
+    return null;
+  }
 }
 
 export async function action({ request }: Route.ActionArgs) {
@@ -42,20 +66,9 @@ export async function action({ request }: Route.ActionArgs) {
   return { ok: true, msg: "Ajustes salvos." };
 }
 
-const LIMITES: [keyof ReturnType<typeof lerAjustes>, string, string, string][] = [
-  ["capitalMax", "Capital máximo no RaiaFi", "Bloqueia montar acima disso (vale a partir da fase 3).", "US$"],
-  ["porPoolPct", "Capital máximo por pool", "Porcentagem do total.", "%"],
-  ["perdaPosicaoPct", "Perda máxima por posição", "Gera um aviso quando uma posição passar disso. Na fase 4, liga a saída de proteção do Revert.", "−%"],
-  ["perdaTotalPct", "Perda máxima total", "Gera um aviso quando a soma das pools passar disso. Na fase 4, o robô pausa.", "−%"],
-  ["slippagePct", "Slippage máximo nas trocas", "", "%"],
-  ["keeperPct", "Recompensa máxima do keeper", "O Revert usa 2% por padrão.", "%"],
-  ["liqMinima", "Liquidez mínima da pool", "Filtro do Descobrir.", "US$"],
-  ["idadeMinimaDias", "Idade mínima da pool", "Filtro do Descobrir: corta pools recém-criadas.", "dias"],
-  ["ocultarAbaixo", "Sugerir ocultar pools abaixo de", "O Painel sugere ocultar pools que valem menos que isto. Zero desliga.", "US$"],
-];
 
 export default function Ajustes({ loaderData }: Route.ComponentProps) {
-  const { ajustes, carteiras, dispensadas } = loaderData;
+  const { ajustes, carteiras, dispensadas, hoje } = loaderData;
   const r = useActionData<typeof action>();
   const nav = useNavigation();
   const ocupado = nav.state !== "idle";
@@ -71,19 +84,7 @@ export default function Ajustes({ loaderData }: Route.ComponentProps) {
       <div className="g2">
         <Form method="post" className="c">
           <input type="hidden" name="o" value="ajustes" />
-          <h3 style={{ marginBottom: 6 }}>Limites de risco</h3>
-          {LIMITES.map(([k, t, d, u]) => (
-            <div className="lim-row" key={k}>
-              <div>
-                <b>{t}</b>
-                {d && <p>{d}</p>}
-              </div>
-              <label className="field">
-                <input name={k} defaultValue={String(ajustes[k]).replace(".", ",")} inputMode="decimal" aria-label={t} />
-                <span className="dim" style={{ fontSize: 12 }}>{u}</span>
-              </label>
-            </div>
-          ))}
+          <Limites inicial={ajustes} hoje={hoje} />
           <h3 style={{ margin: "18px 0 6px" }}>Redes ligadas</h3>
           <div className="cfg">
             {(Object.keys(REDES) as Rede[]).map((rd) => (
@@ -109,7 +110,7 @@ export default function Ajustes({ loaderData }: Route.ComponentProps) {
           <div className="c">
             <h3 style={{ marginBottom: 6 }}>Carteiras observadas</h3>
             <p className="dim" style={{ fontSize: 12.5, margin: "0 0 12px" }}>
-              Só o <b className="mut">endereço público</b>. O RaiaFi nunca pede, vê ou guarda chave privada ou frase-semente. Assinar fica para a fase 3, sempre dentro da MetaMask.
+              Só o <b className="mut">endereço público</b>. O RaiaFi nunca pede, vê ou guarda chave privada ou frase-semente. Assinar só vem depois de tudo o que é só leitura, e sempre dentro da MetaMask.
             </p>
             <div className="lines" style={{ marginBottom: 14 }}>
               {carteiras.length === 0 && <div><span>Nenhuma carteira ainda</span></div>}
@@ -145,7 +146,7 @@ export default function Ajustes({ loaderData }: Route.ComponentProps) {
               <div><span>Chave guardada no RaiaFi</span><b className="up">nenhuma, nunca</b></div>
               <div><span>Servidor escuta em</span><b>127.0.0.1 (só este computador)</b></div>
               <div><span>Dados vêm de</span><b>MCP público do Revert</b></div>
-              <div><span>Assinaturas</span><b>fase 3, na MetaMask</b></div>
+              <div><span>Assinaturas</span><b>só depois, na MetaMask</b></div>
             </div>
           </div>
         </div>

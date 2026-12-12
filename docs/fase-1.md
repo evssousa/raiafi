@@ -117,6 +117,11 @@ As 8 ideias aprovadas pelo dono (feitas em 2026-12-12):
   ajustados, menos datas no gráfico em tela estreita. Para testar: iframe de 390 px (o Chrome headless
   não abre janela tão estreita).
 
+Ajustes para iniciante (2026-12-12): `app/components/Limites.tsx`. Perfis prontos, cada limite como
+pergunta, exemplo em dólar que muda enquanto digita e usa os números do dono (quantas pools passariam do
+limite hoje, quanto em dólar dispara o aviso do total). Filtros do Descobrir, slippage e keeper ficam em
+"Avançado". Padrão passou a ser o perfil Equilibrado (50% por pool, −15% por pool, −10% no total).
+
 Com uma cópia dos dados reais do dono (6 pools em BNB, Polygon e Robinhood): 29 de 30 contas fecharam.
 A única diferença era a WMATIC/OC (US$ 0,02 na pool, taxas coletadas no passado), explicada acima.
 
