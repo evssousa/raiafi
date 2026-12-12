@@ -1,0 +1,12 @@
+import { type RouteConfig, index, route } from "@react-router/dev/routes";
+
+export default [
+  index("routes/painel.tsx"),
+  route("pools", "routes/pools.tsx"),
+  route("pools/:rede/:protocolo/:id", "routes/pool.tsx"),
+  route("descobrir", "routes/descobrir.tsx"),
+  route("ajustes", "routes/ajustes.tsx"),
+  route("atualizar", "routes/atualizar.ts"),
+  ...(["laboratorio", "historico", "analises", "relatorios", "avisos"] as const).map((t) => route(t, "routes/em-breve.tsx", { id: `em-breve-${t}` })),
+  route("*", "routes/nao-encontrada.tsx"),
+] satisfies RouteConfig;

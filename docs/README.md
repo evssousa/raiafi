@@ -21,6 +21,7 @@ resultado. Domínios planejados: raiafi.app (principal) e raiafi.com.br.
 | [referencia-pool-desk.md](referencia-pool-desk.md) | Análise do vídeo do Pool Desk (inspiração) e onde o RaiaFi faz melhor |
 | [pool-desk-transcricao.txt](pool-desk-transcricao.txt) | Transcrição do vídeo, com minutagem |
 | [decisoes.md](decisoes.md) | Registro de decisões (o quê, quando e por quê) |
+| [fase-1.md](fase-1.md) | Fase 1 (app local, só leitura): o que o Revert devolve de verdade, estrutura, segurança, andamento |
 | [prototipo-layout.html](prototipo-layout.html) | Protótipo v4, no molde do Pool Desk com identidade RaiaFi: 10 telas navegáveis (Painel, Pools, Pool com gráfico de velas e remontagens, Descobrir com nota 0–100, Nova pool em 3 passos com as regras do robô, Histórico, Análises, Relatórios, Avisos, Laboratório, Ajustes e limites) |
 | [prototipo-layout-v3.html](prototipo-layout-v3.html) | Protótipo v3 ("piscina de competição"; dono achou que perdeu informações importantes) |
 | [prototipo-layout-v2.html](prototipo-layout-v2.html) | Protótipo v2 ("centro de controle"; dono achou com cara de IA) |
@@ -36,7 +37,7 @@ Legenda: ✅ feito · 🔄 em andamento · ⏳ próximo · 💤 depois · ❓ es
 | 0 | Nome RaiaFi, domínios livres conferidos (raiafi.app, raiafi.com.br) | ✅ (compra pelo dono) |
 | 0 | Plano completo ([plano.md](plano.md)) | ✅ |
 | 0 | Protótipo: v1 recusada (simples demais); v2 (cara de IA); v3 (perdeu informação); v4 no molde do Pool Desk, todas as telas ([prototipo-layout.html](prototipo-layout.html)) | ✅ v4 aprovada em 2026-12-12 |
-| 1 | Esqueleto local (React Router + SQLite), cliente do Revert, Configurações, Painel, Pool, Descobrir (só leitura) | 🔄 |
+| 1 | Esqueleto local (React Router + SQLite), cliente do Revert, Ajustes, Painel, Pools, Pool, Descobrir (só leitura) | 🔄 pronto e testado com carteira pública; falta testar com a carteira do dono |
 | 2 | Laboratório (faixas e estratégias, selo "validada") | 💤 |
 | 3 | MetaMask e ações assinadas (montar, coletar, reinvestir, remontar, sacar) | 💤 |
 | 4 | Piloto automático (Auto-Range, Auto-Compound, Auto-Exit), robô local, avisos, limites de risco | 💤 |
@@ -45,17 +46,17 @@ Legenda: ✅ feito · 🔄 em andamento · ⏳ próximo · 💤 depois · ❓ es
 
 ## Próximos passos
 
-1. Fase 1: esqueleto do app local em `raiafi/` (React Router v7 + TypeScript, servidor só em 127.0.0.1,
-   SQLite em `dados/`), cliente MCP do Revert com tipos, tela de Configurações (carteira observada por
-   endereço, redes BNB/Polygon/Robinhood).
-2. Fase 1: Painel e Pool com posições reais da carteira observada; conferir se `get_positions` público
-   filtra por dono (ver "A conferir na fase 1" no plano).
-3. Fase 1: Descobrir com filtros de risco e perfil.
-4. Fase 2: Laboratório.
+1. Fase 1: o dono abre o app (`npm run dev`, http://127.0.0.1:4780), cola o endereço público em Ajustes
+   e confere se os números batem com o site do Revert (resultado, taxas, contra só guardar).
+2. Fase 1: ajustes que aparecerem nesse teste (Robinhood, PancakeSwap na BNB, posições encerradas);
+   confirmar o explorador de blocos da Robinhood Chain.
+3. Fase 2: Laboratório (simulação de faixas com `simulate_position_range`, selo "validada", coluna
+   "Simulado 30 dias" no Descobrir). Só Uniswap por enquanto (PancakeSwap sem histórico no Revert).
+4. Fase 3: MetaMask e ações assinadas.
 
 ## Pendências suas
 
 - Registrar raiafi.app e raiafi.com.br quando decidir (conferidos livres em 2026-12-12).
-- Criar uma **carteira separada** na MetaMask só para o RaiaFi e mandar o endereço público (nunca a
-  frase-semente) para a fase 1.
-- Definir o capital inicial e a perda máxima (vão para Configurações; dá para mudar depois).
+- Abrir o app e colar em **Ajustes** o endereço público da carteira das pools (nunca a frase-semente);
+  dizer se os números batem com o site do Revert. Para a fase 3, criar uma **carteira separada** só para o RaiaFi.
+- Definir o capital inicial e a perda máxima (ficam em Ajustes e limites; dá para mudar depois).

@@ -59,3 +59,13 @@ Solana não é suportada.
 Antes de montar, o Revert devolve um link de elegibilidade: o dono abre, confirma 4 declarações com uma
 assinatura da carteira (EIP-191), válida por 90 dias. O site também checa a região do navegador. O agente
 nunca recebe a assinatura.
+
+## Conferido na prática (2026-12-12)
+
+- `get_positions` com `account` funciona no endpoint público, sem OAuth.
+- `get_pool_history` e `simulate_position_range` não funcionam em PancakeSwap v3 ("Backtesting isn't
+  available for this exchange yet"); funcionam em Uniswap v3.
+- Resultado em dólar: `performance.usd` do detalhe da posição; `deposits_value` é no preço de hoje.
+- A lista padrão do `discover_pools` vem cheia de pools recém-criadas de tokens de lançamento: filtrar
+  sempre por `min_age` e `min_tvl`.
+Detalhes em [fase-1.md](fase-1.md).

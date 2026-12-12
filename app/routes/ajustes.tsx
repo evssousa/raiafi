@@ -1,0 +1,141 @@
+import { Form, useActionData, useNavigation } from "react-router";
+import type { Route } from "./+types/ajustes";
+import { RedeP, Tk } from "~/components/Tokens";
+import { adicionarCarteira, ajustesDoFormulario, ENDERECO, lerAjustes, listarCarteiras, removerCarteira, salvarAjustes } from "~/lib/config.server";
+import { limparCache } from "~/lib/db.server";
+import { conferirOrigem } from "~/lib/seguranca.server";
+import { REDES, type Rede } from "~/lib/redes";
+
+export const meta = () => [{ title: "Ajustes e limites · RaiaFi" }];
+
+export function loader() {
+  return { ajustes: lerAjustes(), carteiras: listarCarteiras() };
+}
+
+export async function action({ request }: Route.ActionArgs) {
+  conferirOrigem(request);
+  const f = await request.formData();
+  const o = String(f.get("o"));
+  if (o === "carteira") {
+    const end = String(f.get("endereco") ?? "").trim();
+    // Proteção: alguém pode colar a frase-semente ou a chave privada por engano. Nunca guardamos isso.
+    if (/^(0x)?[0-9a-fA-F]{64}$/.test(end) || end.split(/\s+/).length >= 12)
+      return { ok: false, erro: "Isso parece uma chave privada ou frase-semente. Não cole isso em lugar nenhum: o RaiaFi só precisa do endereço público (0x seguido de 40 caracteres). Nada foi guardado." };
+    if (!ENDERECO.test(end)) return { ok: false, erro: "Endereço inválido. Ele começa com 0x e tem 40 caracteres depois disso." };
+    adicionarCarteira(end, String(f.get("apelido") ?? "").trim());
+    limparCache("pos:");
+    return { ok: true, msg: "Carteira adicionada. O Painel já lê as posições dela." };
+  }
+  if (o === "remover") {
+    removerCarteira(String(f.get("endereco")));
+    return { ok: true, msg: "Carteira removida do RaiaFi." };
+  }
+  const r = ajustesDoFormulario(f);
+  if (!r.ok) return { ok: false, erro: r.erro };
+  salvarAjustes(r.ajustes);
+  limparCache("disc:");
+  return { ok: true, msg: "Ajustes salvos." };
+}
+
+const LIMITES: [keyof ReturnType<typeof lerAjustes>, string, string, string][] = [
+  ["capitalMax", "Capital máximo no RaiaFi", "Bloqueia montar acima disso (vale a partir da fase 3).", "US$"],
+  ["porPoolPct", "Capital máximo por pool", "Porcentagem do total.", "%"],
+  ["perdaPosicaoPct", "Perda máxima por posição", "Liga a saída de proteção do Revert nesse ponto (fase 4).", "−%"],
+  ["perdaTotalPct", "Perda máxima total", "O robô pausa e avisa (fase 4).", "−%"],
+  ["slippagePct", "Slippage máximo nas trocas", "", "%"],
+  ["keeperPct", "Recompensa máxima do keeper", "O Revert usa 2% por padrão.", "%"],
+  ["liqMinima", "Liquidez mínima da pool", "Filtro do Descobrir.", "US$"],
+  ["idadeMinimaDias", "Idade mínima da pool", "Filtro do Descobrir: corta pools recém-criadas.", "dias"],
+];
+
+export default function Ajustes({ loaderData }: Route.ComponentProps) {
+  const { ajustes, carteiras } = loaderData;
+  const r = useActionData<typeof action>();
+  const nav = useNavigation();
+  const ocupado = nav.state !== "idle";
+  return (
+    <>
+      <div className="top">
+        <div>
+          <h1>Ajustes e limites</h1>
+          <div className="lb">Guardados só neste computador</div>
+        </div>
+      </div>
+      {r && <div className={`note ${r.ok ? "ok" : "w"}`} style={{ marginBottom: 18 }} role="status">{r.ok ? r.msg : r.erro}</div>}
+      <div className="g2">
+        <Form method="post" className="c">
+          <input type="hidden" name="o" value="ajustes" />
+          <h3 style={{ marginBottom: 6 }}>Limites de risco</h3>
+          {LIMITES.map(([k, t, d, u]) => (
+            <div className="lim-row" key={k}>
+              <div>
+                <b>{t}</b>
+                {d && <p>{d}</p>}
+              </div>
+              <label className="field">
+                <input name={k} defaultValue={String(ajustes[k]).replace(".", ",")} inputMode="decimal" aria-label={t} />
+                <span className="dim" style={{ fontSize: 12 }}>{u}</span>
+              </label>
+            </div>
+          ))}
+          <h3 style={{ margin: "18px 0 6px" }}>Redes ligadas</h3>
+          <div className="cfg">
+            {(Object.keys(REDES) as Rede[]).map((rd) => (
+              <label key={rd}>
+                <input type="checkbox" name="redes" value={rd} defaultChecked={ajustes.redes.includes(rd)} />
+                <div><RedeP r={rd} /></div>
+              </label>
+            ))}
+          </div>
+          <h3 style={{ margin: "18px 0 6px" }}>Moedas que aceito segurar</h3>
+          <p className="dim" style={{ fontSize: 12.5, margin: "0 0 10px" }}>Quando o preço sai da faixa, sobra uma das moedas. O Descobrir dá mais nota a pools com moedas desta lista. Separe por vírgula.</p>
+          <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginBottom: 10 }}>
+            {ajustes.moedas.map((s) => (
+              <span key={s} className="tag pri" style={{ height: 30, gap: 6 }}><Tk s={s} />{s}</span>
+            ))}
+          </div>
+          <label className="field"><input name="moedas" defaultValue={ajustes.moedas.join(", ")} aria-label="Moedas aceitas" /></label>
+          <div style={{ marginTop: 18 }}>
+            <button className="b" disabled={ocupado}>Salvar ajustes</button>
+          </div>
+        </Form>
+        <div className="stack">
+          <div className="c">
+            <h3 style={{ marginBottom: 6 }}>Carteiras observadas</h3>
+            <p className="dim" style={{ fontSize: 12.5, margin: "0 0 12px" }}>
+              Só o <b className="mut">endereço público</b>. O RaiaFi nunca pede, vê ou guarda chave privada ou frase-semente. Assinar fica para a fase 3, sempre dentro da MetaMask.
+            </p>
+            <div className="lines" style={{ marginBottom: 14 }}>
+              {carteiras.length === 0 && <div><span>Nenhuma carteira ainda</span></div>}
+              {carteiras.map((c) => (
+                <div key={c.endereco}>
+                  <span>{c.apelido || "Carteira"} <b className="m" style={{ marginLeft: 8 }}>{c.endereco}</b></span>
+                  <Form method="post">
+                    <input type="hidden" name="o" value="remover" />
+                    <input type="hidden" name="endereco" value={c.endereco} />
+                    <button className="b sm x" disabled={ocupado}>Remover</button>
+                  </Form>
+                </div>
+              ))}
+            </div>
+            <Form method="post" style={{ display: "grid", gap: 10 }}>
+              <input type="hidden" name="o" value="carteira" />
+              <label className="field"><input name="endereco" placeholder="0x… endereço público" autoComplete="off" spellCheck={false} aria-label="Endereço público" /></label>
+              <label className="field"><input name="apelido" placeholder="Apelido (opcional)" maxLength={40} aria-label="Apelido" /></label>
+              <div><button className="b" disabled={ocupado}>Adicionar carteira</button></div>
+            </Form>
+          </div>
+          <div className="c">
+            <h3 style={{ marginBottom: 6 }}>Segurança</h3>
+            <div className="lines">
+              <div><span>Chave guardada no RaiaFi</span><b className="up">nenhuma, nunca</b></div>
+              <div><span>Servidor escuta em</span><b>127.0.0.1 (só este computador)</b></div>
+              <div><span>Dados vêm de</span><b>MCP público do Revert</b></div>
+              <div><span>Assinaturas</span><b>fase 3, na MetaMask</b></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </>
+  );
+}
