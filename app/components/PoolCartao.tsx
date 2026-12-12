@@ -1,5 +1,6 @@
 import { Link } from "react-router";
 import { Acao } from "./Acao";
+import { Dica } from "./Dica";
 import { RedeP, Tks } from "./Tokens";
 import { classe, fm, pct, preco, sinal, usd } from "~/lib/formato";
 import type { Posicao } from "~/lib/revert/dados.server";
@@ -61,10 +62,10 @@ export function PoolCartao({ p }: { p: P }) {
           </div>
         </div>
         <div className="nums">
-          <div><div className="lb">Na pool</div><b>{usd(p.valor)}</b></div>
-          <div><div className="lb">Taxas a coletar</div><b className="up">{usd(p.aguardando)}</b></div>
+          <div><div className="lb">Na pool<Dica t="naPool" /></div><b>{usd(p.valor)}</b></div>
+          <div><div className="lb">Taxas a coletar<Dica t="aColetar" /></div><b className="up">{usd(p.aguardando)}</b></div>
           <div>
-            <div className="lb">Resultado</div>
+            <div className="lb">Resultado<Dica t="resultado" /></div>
             <b className={classe(p.resultado)}>{sinal(p.resultado)}</b>
             <small className={classe(p.resultado)}>{pct(p.resultadoPct)}</small>
           </div>

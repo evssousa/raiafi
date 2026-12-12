@@ -19,6 +19,21 @@ export function banco(): DatabaseSync {
       criada_em INTEGER NOT NULL
     );
     CREATE TABLE IF NOT EXISTS ocultas (chave TEXT PRIMARY KEY, em INTEGER NOT NULL);
+    CREATE TABLE IF NOT EXISTS nao_sugerir (chave TEXT PRIMARY KEY, em INTEGER NOT NULL);
+    -- último estado conhecido de cada coisa vigiada (faixa de uma pool, limite de perda), para avisar só na mudança
+    CREATE TABLE IF NOT EXISTS estados (chave TEXT PRIMARY KEY, valor TEXT NOT NULL, em INTEGER NOT NULL);
+    CREATE TABLE IF NOT EXISTS avisos (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      chave TEXT NOT NULL,
+      tipo TEXT NOT NULL,
+      titulo TEXT NOT NULL,
+      texto TEXT NOT NULL,
+      url TEXT NOT NULL DEFAULT '',
+      em INTEGER NOT NULL,
+      lido INTEGER NOT NULL DEFAULT 0
+    );
+    -- leituras da situação de cada pool (dentro/fora), para o tempo na faixa quando o Revert não tem histórico
+    CREATE TABLE IF NOT EXISTS amostras (chave TEXT NOT NULL, em INTEGER NOT NULL, dentro INTEGER NOT NULL, PRIMARY KEY (chave, em));
     CREATE TABLE IF NOT EXISTS cache (
       chave TEXT PRIMARY KEY,
       json TEXT NOT NULL,

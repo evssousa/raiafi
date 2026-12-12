@@ -1,6 +1,7 @@
 import { isRouteErrorResponse, Links, Meta, Outlet, Scripts, ScrollRestoration, useRouteLoaderData } from "react-router";
 import type { Route } from "./+types/root";
 import { Shell } from "./components/Shell";
+import { naoLidos } from "./lib/avisos.server";
 import { listarCarteiras } from "./lib/config.server";
 import { conferirHost } from "./lib/seguranca.server";
 import "./app.css";
@@ -15,7 +16,7 @@ export const links: Route.LinksFunction = () => [
 export function loader({ request }: Route.LoaderArgs) {
   conferirHost(request);
   const c = listarCarteiras();
-  return { carteira: c[0]?.endereco ?? null };
+  return { carteira: c[0]?.endereco ?? null, avisos: naoLidos() };
 }
 
 export function Layout({ children }: { children: React.ReactNode }) {
@@ -31,7 +32,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
         <Links />
       </head>
       <body>
-        <Shell carteira={d?.carteira ?? null}>{children}</Shell>
+        <Shell carteira={d?.carteira ?? null} avisos={d?.avisos ?? 0}>{children}</Shell>
         <ScrollRestoration />
         <Scripts />
       </body>

@@ -13,6 +13,8 @@ export type Ajustes = {
   keeperPct: number;
   liqMinima: number;
   idadeMinimaDias: number;
+  /** Pools que valem menos que isto (US$) aparecem na sugestão de ocultar. 0 desliga. */
+  ocultarAbaixo: number;
 };
 
 export const AJUSTES_PADRAO: Ajustes = {
@@ -26,6 +28,7 @@ export const AJUSTES_PADRAO: Ajustes = {
   keeperPct: 1,
   liqMinima: 500000,
   idadeMinimaDias: 30,
+  ocultarAbaixo: 1,
 };
 
 export function lerAjustes(): Ajustes {
@@ -59,6 +62,7 @@ export function ajustesDoFormulario(f: FormData): { ok: true; ajustes: Ajustes }
     keeperPct: num("keeperPct", 0, 5),
     liqMinima: num("liqMinima", 0, 1_000_000_000),
     idadeMinimaDias: num("idadeMinimaDias", 0, 3650),
+    ocultarAbaixo: num("ocultarAbaixo", 0, 100_000),
   };
   const ruim = Object.entries(campos).find(([, v]) => typeof v === "string");
   if (ruim) return { ok: false, erro: `Valor fora da faixa aceita em "${NOMES_CAMPO[ruim[0]] ?? ruim[0]}".` };
@@ -81,6 +85,7 @@ const NOMES_CAMPO: Record<string, string> = {
   keeperPct: "Recompensa máxima do keeper",
   liqMinima: "Liquidez mínima da pool",
   idadeMinimaDias: "Idade mínima da pool",
+  ocultarAbaixo: "Sugerir ocultar pools abaixo de",
 };
 
 export type Carteira = { endereco: string; apelido: string };

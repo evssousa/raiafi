@@ -1,7 +1,9 @@
-import { Link } from "react-router";
+import { Link, useSearchParams } from "react-router";
 import { Atualizar } from "~/components/Atualizar";
 import type { Route } from "./+types/painel";
 import { Acao } from "~/components/Acao";
+import { Dica } from "~/components/Dica";
+import { naoSugerir, vigiarPerdaTotal } from "~/lib/avisos.server";
 import { PoolCartao, PoolLinha } from "~/components/PoolCartao";
 import { Ic } from "~/components/Shell";
 import { RedeP, Tks } from "~/components/Tokens";
@@ -12,7 +14,10 @@ import { conferir, eventos, posicoesMontadas } from "~/lib/revert/dados.server";
 
 export const meta = () => [{ title: "Painel · RaiaFi" }];
 
-export async function loader() {
+export async function loader({ request }: Route.LoaderArgs) {
+  const q = new URL(request.url).searchParams;
+  const fRede = q.get("rede") ?? "";
+  const fMoeda = (q.get("moeda") ?? "").toUpperCase();
   const carteiras = listarCarteiras();
   const ajustes = lerAjustes();
   const prefs = lerPrefs();
@@ -20,9 +25,29 @@ export async function loader() {
   const ocultas = listarOcultas();
   const lidas = await Promise.all(carteiras.map((c) => posicoesMontadas(c.endereco, ajustes.redes, ocultas)));
   // pools ocultas saem de tudo: contagens, totais, onde o dinheiro está e últimas operações
-  const todas = lidas.flatMap((l) => l.posicoes).filter((p) => !p.oculta);
+  const visiveis = lidas.flatMap((l) => l.posicoes).filter((p) => !p.oculta);
   const nOcultas = lidas.reduce((a, l) => a + l.posicoes.filter((p) => p.oculta).length, 0);
-  const abertas = todas.filter((p) => p.status !== "fechada").sort((a, b) => b.valor - a.valor);
+  const abertasTodas = visiveis.filter((p) => p.status !== "fechada");
+
+  // limite de perda do total: sempre sobre todas as pools visíveis, sem filtro
+  const resTotal = abertasTodas.reduce((a, p) => a + p.resultado, 0), invTotal = abertasTodas.reduce((a, p) => a + p.investido, 0);
+  const perdaTotalPct = invTotal > 0 ? Math.max(0, (-resTotal / invTotal) * 100) : 0;
+  if (!lidas.some((l) => l.velho)) vigiarPerdaTotal(perdaTotalPct, ajustes.perdaTotalPct);
+
+  // sugestão de ocultar: pools abertas que valem menos que o valor de Ajustes
+  const dispensadas = naoSugerir();
+  const pequenas = ajustes.ocultarAbaixo > 0
+    ? abertasTodas.filter((p) => p.valor < ajustes.ocultarAbaixo && !dispensadas.has(p.chave)).map((p) => ({ chave: p.chave, par: p.par, valor: p.valor, rede: p.rede }))
+    : [];
+
+  // filtros da tela (rede e moeda); as opções vêm das pools abertas
+  const opcoes = {
+    redes: [...new Set(abertasTodas.map((p) => p.rede))],
+    moedas: [...new Set(abertasTodas.flatMap((p) => p.par.map((s) => s.toUpperCase())))].sort(),
+  };
+  const passa = (p: (typeof visiveis)[number]) => (!fRede || p.rede === fRede) && (!fMoeda || p.par.some((s) => s.toUpperCase() === fMoeda));
+  const todas = visiveis.filter(passa);
+  const abertas = abertasTodas.filter(passa).sort((a, b) => b.valor - a.valor);
   const checagens = abertas.map((p) => ({ p, c: conferir(p) }));
   const divergentes = checagens.filter((x) => x.c.some((c) => !c.ok)).map((x) => ({ url: `/pools/${x.p.rede}/${x.p.protocolo}/${x.p.id}`, par: x.p.par, n: x.c.filter((c) => !c.ok).length }));
   const soma = (f: (p: (typeof todas)[number]) => number, l = abertas) => l.reduce((a, p) => a + f(p), 0);
@@ -36,6 +61,11 @@ export async function loader() {
     vazio: false as const,
     prefs,
     nOcultas,
+    pequenas,
+    ocultarAbaixo: ajustes.ocultarAbaixo,
+    opcoes,
+    filtro: { rede: fRede, moeda: fMoeda },
+    perdaTotalPct,
     conf: { total: checagens.reduce((a, x) => a + x.c.length, 0), ok: checagens.reduce((a, x) => a + x.c.filter((c) => c.ok).length, 0), divergentes },
     abertas: abertas.map((p) => ({ ...p, fluxos: [] })),
     fechadas: todas.length - abertas.length,
@@ -78,7 +108,8 @@ export default function Painel({ loaderData: d }: Route.ComponentProps) {
       </>
     );
   const k = d.kpi;
-  const perdaPct = k.investido > 0 ? Math.max(0, (-k.resultado / k.investido) * 100) : 0;
+  const perdaPct = d.perdaTotalPct;
+  const filtrado = !!(d.filtro.rede || d.filtro.moeda);
   return (
     <>
       <div className="top">
@@ -107,20 +138,35 @@ export default function Painel({ loaderData: d }: Route.ComponentProps) {
         </div>
       )}
       {d.falhas.length > 0 && <div className="note w" style={{ marginBottom: 14 }}>Não deu para ler {d.falhas.length} posição(ões) agora: {d.falhas.join(", ")}. Tente atualizar em instantes.</div>}
+      {d.pequenas.length > 0 && (
+        <div className="boas sug">
+          <div>
+            <b>{d.pequenas.length === 1 ? "1 pool vale" : `${d.pequenas.length} pools valem`} menos de {usd(d.ocultarAbaixo)}</b>
+            <p>
+              {d.pequenas.map((x) => `${x.par.join("/")} (${usd(x.valor)})`).join(", ")}. Ocultar tira dos totais e do Painel; a pool continua na carteira e volta em Pools &gt; Ocultas.
+            </p>
+          </div>
+          <div className="acts">
+            <Acao o="ocultar" campos={{ chaves: d.pequenas.map((x) => x.chave).join(",") }} className="b">{d.pequenas.length === 1 ? "Ocultar" : "Ocultar todas"}</Acao>
+            <Acao o="nao-sugerir" campos={{ chaves: d.pequenas.map((x) => x.chave).join(",") }} className="b g" titulo="Não sugerir de novo estas pools">Deixar como está</Acao>
+          </div>
+        </div>
+      )}
+      {(d.opcoes.redes.length > 1 || d.opcoes.moedas.length > 2) && <Filtros d={d} />}
       <div className="g4">
         <div className="c kpi hl">
-          <div className="lb">Resultado líquido<span className="help" title="Quanto a posição ganhou ou perdeu em dólar, contando taxas, desde que os dólares entraram (cálculo do Revert)">?</span></div>
+          <div className="lb">Resultado líquido<Dica t="resultado" /></div>
           <div className={`v ${classe(k.resultado)}`}>{sinal(k.resultado)}<small className={classe(k.resultado)}>{pct(k.investido ? (k.resultado / k.investido) * 100 : 0)}</small></div>
-          <p>contra só guardar <span className={classe(k.contraGuardar)}>{sinal(k.contraGuardar)}</span></p>
+          <p>contra só guardar<Dica t="contraGuardar" /> <span className={classe(k.contraGuardar)}>{sinal(k.contraGuardar)}</span></p>
         </div>
-        <div className="c kpi"><div className="lb">Liquidez em pools</div><div className="v">{usd(k.valor)}</div><p>investido {usd(k.investido)}</p></div>
-        <div className="c kpi"><div className="lb">Taxas geradas pela pool</div><div className="v up">{usd(k.taxas)}</div><p>{usd(k.aguardando)} aguardando coleta</p></div>
-        <div className="c kpi"><div className="lb">Gás pago</div><div className="v">{usd(k.gas)}</div><p>nas posições ativas</p></div>
+        <div className="c kpi"><div className="lb">Liquidez em pools<Dica t="naPool" /></div><div className="v">{usd(k.valor)}</div><p>investido {usd(k.investido)}</p></div>
+        <div className="c kpi"><div className="lb">Taxas geradas pela pool<Dica t="taxas" /></div><div className="v up">{usd(k.taxas)}</div><p>{usd(k.aguardando)} aguardando coleta</p></div>
+        <div className="c kpi"><div className="lb">Gás pago<Dica t="gas" /></div><div className="v">{usd(k.gas)}</div><p>nas posições ativas</p></div>
       </div>
       <div className="main-side">
         <div className="stack">
           <div style={{ display: "flex", alignItems: "center", gap: 10, marginTop: 4 }}>
-            <div className="lb">Minhas pools de liquidez</div>
+            <div className="lb">Minhas pools de liquidez{filtrado && " · filtradas"}</div>
             <div className="tabs" style={{ marginLeft: "auto" }} aria-label="Formato dos cartões">
               <Acao o="cartao" campos={{ modo: "completo" }} className={d.prefs.cartao === "completo" ? "on" : ""} titulo="Cartões completos">Completo</Acao>
               <Acao o="cartao" campos={{ modo: "compacto" }} className={d.prefs.cartao === "compacto" ? "on" : ""} titulo="Uma linha por pool">Compacto</Acao>
@@ -129,7 +175,7 @@ export default function Painel({ loaderData: d }: Route.ComponentProps) {
           {d.abertas.length === 0 && (
             <div className="c">
               <p style={{ margin: 0, color: "var(--mut)" }}>
-                Nenhuma posição aberta nas redes ligadas ({d.redes.map((r) => REDES[r].nome).join(", ")}).{d.fechadas > 0 && ` Há ${d.fechadas} encerrada(s) em Pools.`}
+                {filtrado ? <>Nenhuma pool aberta com esse filtro. <Link to="/" className="up">Limpar filtro</Link></> : <>Nenhuma posição aberta nas redes ligadas ({d.redes.map((r) => REDES[r].nome).join(", ")}).{d.fechadas > 0 && ` Há ${d.fechadas} encerrada(s) em Pools.`}</>}
               </p>
             </div>
           )}
@@ -164,7 +210,7 @@ export default function Painel({ loaderData: d }: Route.ComponentProps) {
               <button disabled>Automático</button>
             </div>
             <div className="loss">
-              <div className="row"><span className="mut">Perda do total agora</span><b className="m">{fm(perdaPct, 2)}% de {fm(d.limites.perdaTotal, 0)}%</b></div>
+              <div className="row"><span className="mut">Perda do total agora{filtrado && " (todas as pools)"}</span><b className="m">{fm(perdaPct, 2)}% de {fm(d.limites.perdaTotal, 0)}%</b></div>
               <div className="trilho"><div className="rng" style={{ left: 0, width: `${Math.min(100, (perdaPct / d.limites.perdaTotal) * 100)}%`, background: perdaPct > d.limites.perdaTotal * 0.7 ? "var(--down)" : "var(--up)" }} /><span className="lim" /></div>
             </div>
             <p className="dim" style={{ fontSize: 12.5, margin: "14px 0 0" }}>Nesta fase o RaiaFi só lê. Os limites ficam em <Link to="/ajustes" className="mut">Ajustes</Link>.</p>
@@ -197,5 +243,39 @@ export default function Painel({ loaderData: d }: Route.ComponentProps) {
         </div>
       </div>
     </>
+  );
+}
+
+type Dados = Extract<Route.ComponentProps["loaderData"], { vazio: false }>;
+
+/** Filtro do Painel por rede e por moeda: muda totais, cartões e "onde o dinheiro está". */
+function Filtros({ d }: { d: Dados }) {
+  const [sp] = useSearchParams();
+  const com = (k: string, v: string) => {
+    const n = new URLSearchParams(sp);
+    if (v) n.set(k, v);
+    else n.delete(k);
+    const t = n.toString();
+    return t ? `?${t}` : "/";
+  };
+  return (
+    <div className="filtros" aria-label="Filtrar o Painel">
+      {d.opcoes.redes.length > 1 && (
+        <div className="chips">
+          <Link to={com("rede", "")} className={!d.filtro.rede ? "on" : ""}>Todas as redes</Link>
+          {d.opcoes.redes.map((r) => (
+            <Link key={r} to={com("rede", r)} className={d.filtro.rede === r ? "on" : ""}><RedeP r={r} curto /></Link>
+          ))}
+        </div>
+      )}
+      {d.opcoes.moedas.length > 2 && (
+        <div className="chips">
+          <Link to={com("moeda", "")} className={!d.filtro.moeda ? "on" : ""}>Todas as moedas</Link>
+          {d.opcoes.moedas.map((m) => (
+            <Link key={m} to={com("moeda", m)} className={d.filtro.moeda === m ? "on" : ""}>{m}</Link>
+          ))}
+        </div>
+      )}
+    </div>
   );
 }

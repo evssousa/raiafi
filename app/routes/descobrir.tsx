@@ -1,4 +1,5 @@
 import { Link, useSearchParams } from "react-router";
+import { Dica } from "~/components/Dica";
 import type { Route } from "./+types/descobrir";
 import { Atualizar } from "~/components/Atualizar";
 import { RedeP, Tks } from "~/components/Tokens";
@@ -121,7 +122,7 @@ export default function Descobrir({ loaderData: d }: Route.ComponentProps) {
       <div className="c tw" style={{ marginTop: 14 }}>
         <table className="dense">
           <thead>
-            <tr><th>Par<small>e a pool</small></th><th>Liquidez<small>na pool</small></th><th>Volume<small>24 h</small></th><th>Taxas<small>24 h</small></th><th>APR<small>ao ano</small></th><th>APR ativo<small>na faixa</small></th><th>Giro<small>por dia</small></th><th>Idade</th><th>Risco<small>do par</small></th><th>Nota ▾<small>0 a 100</small></th></tr>
+            <tr><th>Par<small>e a pool</small></th><th>Liquidez<Dica t="liquidez" /><small>na pool</small></th><th>Volume<small>24 h</small></th><th>Taxas<small>24 h</small></th><th>APR<Dica t="apr" /><small>ao ano</small></th><th>APR ativo<Dica texto="APR contando só o dinheiro que está dentro da faixa no momento. Mostra quanto rende quem está na faixa." /><small>na faixa</small></th><th>Giro<Dica texto="Taxas do dia divididas pela liquidez da pool. Quanto maior, mais a pool paga para cada dólar aplicado." /><small>por dia</small></th><th>Idade</th><th>Risco<small>do par</small></th><th>Nota ▾<Dica texto="Nota do RaiaFi: giro (até 35), APR sem exagero (até 25), liquidez (até 20) e segurança do par (até 20). É leitura do passado, não promessa." /><small>0 a 100</small></th></tr>
           </thead>
           <tbody>
             {d.lista.map((q) => (

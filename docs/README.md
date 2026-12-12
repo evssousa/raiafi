@@ -46,8 +46,8 @@ Legenda: ✅ feito · 🔄 em andamento · ⏳ próximo · 💤 depois · ❓ es
 
 ## Próximos passos
 
-1. Fase 1: o dono reinicia o `npm run dev`, oculta as pools pequenas, testa o modo compacto e olha a
-   Conferência; dizer quais das ideias novas quer (avisos de fora da faixa, tempo na faixa, CSV etc.).
+1. Fase 1: o dono reinicia o `npm run dev` e usa por uns dias: Avisos, tempo na faixa, filtros, CSV,
+   Histórico e o celular. Ajustar o que aparecer.
 2. Fase 1: ajustes que aparecerem nesse teste (Robinhood, PancakeSwap na BNB, posições encerradas);
    confirmar o explorador de blocos da Robinhood Chain.
 3. Fase 2: Laboratório (simulação de faixas com `simulate_position_range`, selo "validada", coluna

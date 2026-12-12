@@ -3,6 +3,7 @@ import type { Route } from "./+types/guia";
 import { Acao } from "~/components/Acao";
 import { Trilho } from "~/components/PoolCartao";
 import { lerPrefs } from "~/lib/config.server";
+import { GLOSSARIO, NO_GUIA } from "~/lib/glossario";
 
 export const meta = () => [{ title: "Guia para iniciantes · RaiaFi" }];
 
@@ -16,20 +17,6 @@ const EXEMPLOS = [
   { titulo: "Fora da faixa", texto: "Parou de render. Você ficou com uma moeda só, até o preço voltar ou a faixa ser remontada.", p: { min: 2300, max: 2600, agora: 2700, status: "out" as const } },
 ];
 
-const GLOSSARIO: [string, string][] = [
-  ["Na pool", "Quanto valem hoje as moedas que estão aplicadas na pool, em dólar."],
-  ["Investido", "Quantos dólares entraram na pool, no preço do dia em que você aplicou."],
-  ["Resultado", "Quanto você ganhou ou perdeu em dólar desde que aplicou, já contando as taxas. É o número principal."],
-  ["Taxas geradas", "O que a pool pagou para você pelas trocas feitas com o seu dinheiro."],
-  ["Taxas a coletar", "Taxas que já são suas, mas ainda estão dentro da pool. Coletar é uma transação na carteira."],
-  ["Contra só guardar", "Compara a pool com a alternativa de não fazer nada: ter só guardado as mesmas moedas. Se estiver positivo, a pool valeu a pena."],
-  ["Gás", "A taxa da rede (BNB, Polygon, Robinhood) para cada transação. Na maioria das vezes são centavos."],
-  ["Faixa (ou range)", "O intervalo de preço em que a sua pool trabalha. Faixa estreita rende mais por dia, mas sai da faixa com mais frequência."],
-  ["Remontar", "Fechar a faixa antiga e abrir uma nova em volta do preço de agora, para voltar a render."],
-  ["APR", "Quanto a pool renderia em um ano se o ritmo das últimas 24 h continuasse. É uma foto do momento, não uma promessa."],
-  ["Liquidez", "Quanto dinheiro existe na pool somando todo mundo. Pool com pouca liquidez é mais arriscada."],
-  ["Perda impermanente", "Quando o preço anda muito, a pool vende a moeda que sobe e compra a que cai. As taxas precisam compensar isso, e o \"contra só guardar\" mostra se compensaram."],
-];
 
 export default function Guia({ loaderData }: Route.ComponentProps) {
   return (
@@ -68,14 +55,15 @@ export default function Guia({ loaderData }: Route.ComponentProps) {
         <li><div><b>Veja o Painel</b>No topo ficam os totais. Embaixo, um cartão por pool com a faixa e a situação. Se tiver muitas pools, use o modo <b>Compacto</b>: uma linha por pool.</div></li>
         <li><div><b>Abra uma pool para ver os detalhes</b>Gráfico de preço com a sua faixa, histórico de entradas e saídas, quanto de cada moeda você tem e quanto de taxa já rendeu.</div></li>
         <li><div><b>Oculte as pools que não quer contar</b>Pools pequenas que não compensa fechar podem ser ocultadas: saem dos totais e do Painel, mas continuam na carteira. Para trazer de volta, vá em Pools e escolha "Ocultas".</div></li>
-        <li><div><b>Confira os números</b>Em <Link to="/conferencia" className="up">Conferência</Link> o RaiaFi refaz as contas de cada pool e compara com o Revert. Tudo com ✓ quer dizer que os números fecham.</div></li>
+        <li><div><b>Confira os números</b>Em <Link to="/conferencia" className="up">Conferência</Link> o RaiaFi refaz as contas de cada pool e compara com o Revert. Tudo com ✓ quer dizer que os números fecham. Passe o mouse (ou toque) no <b className="inl">?</b> ao lado de um número para ver o que ele quer dizer.</div></li>
+        <li><div><b>Acompanhe os avisos</b>Em <Link to="/avisos" className="up">Avisos</Link> aparece quando uma pool sai da faixa, chega perto da borda, volta a render ou passa de um limite de perda. O número no menu mostra quantos você ainda não leu.</div></li>
         <li><div><b>Procure pools novas em Descobrir</b>Lista as pools das suas redes com uma nota de 0 a 100. Por padrão mostra só pools com moedas da sua lista (em Ajustes), para fugir de tokens desconhecidos.</div></li>
       </ol>
 
       <h2>O que cada número quer dizer</h2>
       <div className="gloss">
-        {GLOSSARIO.map(([t, d]) => (
-          <div key={t}><b>{t}</b><p>{d}</p></div>
+        {NO_GUIA.map((k) => (
+          <div key={k}><b>{GLOSSARIO[k][0]}</b><p>{GLOSSARIO[k][1]}</p></div>
         ))}
       </div>
 

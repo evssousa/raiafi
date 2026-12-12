@@ -1,4 +1,6 @@
 // Funções de alto nível sobre o Revert: buscam, guardam no cache local e devolvem números prontos para a tela.
+import { registrarLeitura } from "../avisos.server";
+import { lerAjustes } from "../config.server";
 import { comCache } from "../db.server";
 import { DEX_COM_HISTORICO, DEXS, fee, type Rede } from "../redes";
 import { chamar } from "./cliente.server";
@@ -79,6 +81,7 @@ export function montarPosicao(d: PosicaoDetalhe) {
     chave: `${d.network}:${d.protocol}:${d.nft_id}`,
     oculta: false,
     id: String(d.nft_id),
+    dono: d.owner,
     rede: d.network as Rede,
     protocolo: d.protocol,
     dex: DEXS[d.protocol] ?? d.protocol,
@@ -121,6 +124,14 @@ export async function posicoesMontadas(endereco: string, redes: Rede[], ocultas:
   });
   const velho = listas.some((l) => l.velho);
   const em = Math.min(...listas.map((l) => l.em));
+  // avisos e amostras de tempo na faixa só com leitura de verdade (não com a cópia velha do cache)
+  if (!velho) {
+    try {
+      registrarLeitura(posicoes, lerAjustes().perdaPosicaoPct);
+    } catch (e) {
+      console.error("RaiaFi: não deu para registrar avisos", e);
+    }
+  }
   return { posicoes, falhas, velho, em };
 }
 

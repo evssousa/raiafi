@@ -97,6 +97,26 @@ Pedidos do dono depois do primeiro uso (feitos em 2026-12-12):
 - **Guia para iniciantes** (`/guia`) e cartão de boas-vindas no Painel até marcar como lido.
 - `RAIAFI_DADOS` muda a pasta do banco (usado para testar com uma cópia sem tocar nos dados do dono).
 
+As 8 ideias aprovadas pelo dono (feitas em 2026-12-12):
+- **Avisos** (`/avisos`, contador no menu): tabelas `estados` (última situação vista) e `avisos`. A cada
+  leitura nova (não a do cache velho) `registrarLeitura` compara a faixa de cada pool e o limite de perda
+  por posição; o Painel vigia o limite do total. Pool oculta não gera aviso; o mesmo aviso não se repete
+  em 6 h (preço indo e voltando na borda).
+- **Tempo na faixa** (Pool e coluna em Pools): pelas velas de 1 h do Revert desde a montagem (precisa de
+  6 velas); sem histórico (PancakeSwap, pools novas) usa a tabela `amostras`, uma leitura a cada 10 min.
+- **Sugerir ocultar**: Ajustes > "Sugerir ocultar pools abaixo de" (padrão US$ 1). "Deixar como está" e
+  "Mostrar" gravam em `nao_sugerir`; Ajustes tem "Voltar a sugerir".
+- **Filtro no Painel** por rede e por moeda (`?rede=` / `?moeda=`); o limite de perda segue sobre o total.
+- **Ver no Revert**: link para `revert.finance/account/<carteira>` (o link de posição avulsa varia por
+  protocolo e não é documentado).
+- **CSV** (`/exportar?o=pools|historico`): ; entre colunas, vírgula decimal, BOM; texto que começa com
+  = + - @ ganha apóstrofo (nome de token pode ser uma fórmula maliciosa). Trava de Host no próprio loader.
+- **Histórico** (`/historico`) deixou de ser "em breve": todas as operações, com exportação.
+- **Dicas (?)** em todos os números, vindas de `app/lib/glossario.ts` (o mesmo texto do guia).
+- **Celular**: menu "Mais" na barra de baixo (Histórico, Conferência, Guia etc.), KPI e linha compacta
+  ajustados, menos datas no gráfico em tela estreita. Para testar: iframe de 390 px (o Chrome headless
+  não abre janela tão estreita).
+
 Com uma cópia dos dados reais do dono (6 pools em BNB, Polygon e Robinhood): 29 de 30 contas fecharam.
 A única diferença era a WMATIC/OC (US$ 0,02 na pool, taxas coletadas no passado), explicada acima.
 

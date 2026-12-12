@@ -2,6 +2,7 @@ import { Form, useActionData, useNavigation } from "react-router";
 import type { Route } from "./+types/ajustes";
 import { RedeP, Tk } from "~/components/Tokens";
 import { adicionarCarteira, ajustesDoFormulario, ENDERECO, lerAjustes, listarCarteiras, removerCarteira, salvarAjustes } from "~/lib/config.server";
+import { naoSugerir, voltarASugerir } from "~/lib/avisos.server";
 import { limparCache } from "~/lib/db.server";
 import { conferirOrigem } from "~/lib/seguranca.server";
 import { REDES, type Rede } from "~/lib/redes";
@@ -9,7 +10,7 @@ import { REDES, type Rede } from "~/lib/redes";
 export const meta = () => [{ title: "Ajustes e limites · RaiaFi" }];
 
 export function loader() {
-  return { ajustes: lerAjustes(), carteiras: listarCarteiras() };
+  return { ajustes: lerAjustes(), carteiras: listarCarteiras(), dispensadas: naoSugerir().size };
 }
 
 export async function action({ request }: Route.ActionArgs) {
@@ -30,6 +31,10 @@ export async function action({ request }: Route.ActionArgs) {
     removerCarteira(String(f.get("endereco")));
     return { ok: true, msg: "Carteira removida do RaiaFi." };
   }
+  if (f.get("o") === "sugerir-de-novo") {
+    voltarASugerir();
+    return { ok: true, msg: "As pools pequenas voltam a aparecer na sugestão do Painel." };
+  }
   const r = ajustesDoFormulario(f);
   if (!r.ok) return { ok: false, erro: r.erro };
   salvarAjustes(r.ajustes);
@@ -40,16 +45,17 @@ export async function action({ request }: Route.ActionArgs) {
 const LIMITES: [keyof ReturnType<typeof lerAjustes>, string, string, string][] = [
   ["capitalMax", "Capital máximo no RaiaFi", "Bloqueia montar acima disso (vale a partir da fase 3).", "US$"],
   ["porPoolPct", "Capital máximo por pool", "Porcentagem do total.", "%"],
-  ["perdaPosicaoPct", "Perda máxima por posição", "Liga a saída de proteção do Revert nesse ponto (fase 4).", "−%"],
-  ["perdaTotalPct", "Perda máxima total", "O robô pausa e avisa (fase 4).", "−%"],
+  ["perdaPosicaoPct", "Perda máxima por posição", "Gera um aviso quando uma posição passar disso. Na fase 4, liga a saída de proteção do Revert.", "−%"],
+  ["perdaTotalPct", "Perda máxima total", "Gera um aviso quando a soma das pools passar disso. Na fase 4, o robô pausa.", "−%"],
   ["slippagePct", "Slippage máximo nas trocas", "", "%"],
   ["keeperPct", "Recompensa máxima do keeper", "O Revert usa 2% por padrão.", "%"],
   ["liqMinima", "Liquidez mínima da pool", "Filtro do Descobrir.", "US$"],
   ["idadeMinimaDias", "Idade mínima da pool", "Filtro do Descobrir: corta pools recém-criadas.", "dias"],
+  ["ocultarAbaixo", "Sugerir ocultar pools abaixo de", "O Painel sugere ocultar pools que valem menos que isto. Zero desliga.", "US$"],
 ];
 
 export default function Ajustes({ loaderData }: Route.ComponentProps) {
-  const { ajustes, carteiras } = loaderData;
+  const { ajustes, carteiras, dispensadas } = loaderData;
   const r = useActionData<typeof action>();
   const nav = useNavigation();
   const ocupado = nav.state !== "idle";
@@ -125,6 +131,14 @@ export default function Ajustes({ loaderData }: Route.ComponentProps) {
               <div><button className="b" disabled={ocupado}>Adicionar carteira</button></div>
             </Form>
           </div>
+          {dispensadas > 0 && (
+            <Form method="post" className="c">
+              <input type="hidden" name="o" value="sugerir-de-novo" />
+              <h3 style={{ marginBottom: 6 }}>Sugestão de ocultar</h3>
+              <p className="dim" style={{ fontSize: 12.5, margin: "0 0 12px" }}>Você pediu para não sugerir {dispensadas} pool(s) pequena(s) de novo.</p>
+              <button className="b g" disabled={ocupado}>Voltar a sugerir</button>
+            </Form>
+          )}
           <div className="c">
             <h3 style={{ marginBottom: 6 }}>Segurança</h3>
             <div className="lines">

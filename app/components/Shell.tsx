@@ -1,3 +1,4 @@
+import { useRef } from "react";
 import { NavLink } from "react-router";
 import { curto } from "~/lib/formato";
 
@@ -56,7 +57,8 @@ export function Logo() {
   );
 }
 
-export function Shell({ carteira, children }: { carteira: string | null; children: React.ReactNode }) {
+export function Shell({ carteira, avisos, children }: { carteira: string | null; avisos: number; children: React.ReactNode }) {
+  const mais = useRef<HTMLDetailsElement>(null);
   return (
     <>
       {ICONES}
@@ -74,6 +76,7 @@ export function Shell({ carteira, children }: { carteira: string | null; childre
               <NavLink key={to} to={to} end={to === "/"} className={cls}>
                 <Ic n={ic} />
                 {nome}
+                {to === "/avisos" && avisos > 0 && <span className="badge" aria-label={`${avisos} não lidos`}>{avisos > 99 ? "99+" : avisos}</span>}
               </NavLink>
             ))}
           </nav>
@@ -103,12 +106,27 @@ export function Shell({ carteira, children }: { carteira: string | null; childre
         <main id="conteudo">{children}</main>
       </div>
       <nav className="bnav" aria-label="Menu">
-        {MENU.filter((m) => ["/", "/descobrir", "/pools", "/historico", "/ajustes"].includes(m[0])).map(([to, ic, nome]) => (
+        {MENU.filter((m) => ["/", "/descobrir", "/pools", "/avisos", "/ajustes"].includes(m[0])).map(([to, ic, nome]) => (
           <NavLink key={to} to={to} end={to === "/"} className={cls}>
             <Ic n={ic} />
+            {to === "/avisos" && avisos > 0 && <span className="badge">{avisos > 99 ? "99+" : avisos}</span>}
             {nome === "Ajustes e limites" ? "Ajustes" : nome}
           </NavLink>
         ))}
+        <details className="mais" ref={mais}>
+          <summary aria-label="Mais telas">
+            <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.6" /><circle cx="12" cy="12" r="1.6" /><circle cx="19" cy="12" r="1.6" /></svg>
+            Mais
+          </summary>
+          <div className="mais-p" onClick={() => mais.current?.removeAttribute("open")}>
+            {[...MENU, ...AJUDA].filter((m) => !["/", "/descobrir", "/pools", "/avisos", "/ajustes"].includes(m[0])).map(([to, ic, nome]) => (
+              <NavLink key={to} to={to} className={cls}>
+                <Ic n={ic} />
+                {nome}
+              </NavLink>
+            ))}
+          </div>
+        </details>
       </nav>
     </>
   );

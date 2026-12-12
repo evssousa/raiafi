@@ -32,7 +32,8 @@ export function Velas({ velas, faixa, marcas, altura = 320 }: { velas: Vela[]; f
   // etiquetas não podem se sobrepor: afasta 20 px
   const ms = marcas.map((m) => ({ m, ty: y(m.v) })).sort((a, b) => a.ty - b.ty);
   for (let i = 1; i < ms.length; i++) if (ms[i].ty - ms[i - 1].ty < 20) ms[i].ty = ms[i - 1].ty + 20;
-  const datas = [0.08, 0.36, 0.64, 0.9].map((f) => Math.floor(f * (N - 1)));
+  // cada data ocupa uns 60 px: em tela estreita (celular) mostramos menos datas
+  const datas = (larg < 300 ? [0.12, 0.85] : [0.08, 0.36, 0.64, 0.9]).map((f) => Math.floor(f * (N - 1)));
   const k = foco ? velas[foco.i] : null;
 
   return (
