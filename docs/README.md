@@ -57,6 +57,6 @@ Legenda: ✅ feito · 🔄 em andamento · ⏳ próximo · 💤 depois · ❓ es
 ## Pendências suas
 
 - Registrar raiafi.app e raiafi.com.br quando decidir (conferidos livres em 2026-12-12).
-- Reiniciar o `npm run dev` (Ctrl+C e de novo) para carregar as páginas novas; ocultar as pools que
-  não fecha e dizer se a Conferência e os números batem com o site do Revert. Para a fase 3, criar uma **carteira separada** só para o RaiaFi.
+- Reiniciar o `npm run dev` (Ctrl+C e de novo) para carregar as páginas novas e dizer se os números
+  batem com o site do Revert (botão "Ver no Revert"). As pools pequenas já foram ocultadas. Para a fase 3, criar uma **carteira separada** só para o RaiaFi.
 - Definir o capital inicial e a perda máxima (ficam em Ajustes e limites; dá para mudar depois).
