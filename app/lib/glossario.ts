@@ -13,6 +13,7 @@ export const GLOSSARIO = {
   apr: ["APR", "Quanto a pool renderia em um ano se o ritmo das últimas 24 h continuasse. É uma foto do momento, não uma promessa."],
   liquidez: ["Liquidez", "Quanto dinheiro existe na pool somando todo mundo. Pool com pouca liquidez é mais arriscada."],
   perdaImpermanente: ["Perda impermanente", "Quando o preço anda muito, a pool vende a moeda que sobe e compra a que cai. As taxas precisam compensar isso, e o \"contra só guardar\" mostra se compensaram."],
+  ganhoDia: ["Ganho do dia", "Quanto as pools ganharam ou perderam no dia: as taxas recebidas mais a subida ou descida das moedas, já tirando o gás. Fica em Ganhos por dia."],
   idade: ["Idade", "Há quanto tempo a posição foi montada."],
   ritmo: ["Ritmo", "Taxas geradas divididas pelos dias na pool. Em um ano, neste ritmo, é esse valor vezes 365 sobre o investido."],
 } as const satisfies Record<string, readonly [string, string]>;
@@ -20,4 +21,4 @@ export const GLOSSARIO = {
 export type Termo = keyof typeof GLOSSARIO;
 
 /** Termos que aparecem no glossário do guia, na ordem. */
-export const NO_GUIA: Termo[] = ["naPool", "investido", "resultado", "taxas", "aColetar", "contraGuardar", "gas", "faixa", "tempoFaixa", "remontar", "apr", "liquidez", "perdaImpermanente"];
+export const NO_GUIA: Termo[] = ["naPool", "investido", "resultado", "taxas", "aColetar", "contraGuardar", "gas", "faixa", "tempoFaixa", "ganhoDia", "remontar", "apr", "liquidez", "perdaImpermanente"];

@@ -13,6 +13,7 @@ export default [
   route("historico", "routes/historico.tsx"),
   route("avisos", "routes/avisos.tsx"),
   route("exportar", "routes/exportar.ts"),
-  ...(["laboratorio", "analises", "relatorios"] as const).map((t) => route(t, "routes/em-breve.tsx", { id: `em-breve-${t}` })),
+  route("analises", "routes/analises.tsx"),
+  ...(["laboratorio", "relatorios"] as const).map((t) => route(t, "routes/em-breve.tsx", { id: `em-breve-${t}` })),
   route("*", "routes/nao-encontrada.tsx"),
 ] satisfies RouteConfig;

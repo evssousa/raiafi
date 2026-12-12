@@ -34,7 +34,7 @@ const MENU = [
   ["/pools", "pools", "Pools"],
   ["/laboratorio", "lab", "Laboratório"],
   ["/historico", "hist", "Histórico"],
-  ["/analises", "anal", "Análises"],
+  ["/analises", "anal", "Ganhos por dia"],
   ["/relatorios", "rel", "Relatórios"],
   ["/avisos", "av", "Avisos"],
   ["/ajustes", "conf", "Ajustes e limites"],

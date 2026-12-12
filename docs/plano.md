@@ -2,7 +2,7 @@
 
 O RaiaFi é um robô que procura as melhores pools de liquidez concentrada, sugere a faixa de preço,
 monta, remonta, coleta e reinveste com regras que você escolhe, e mostra se a pool está ganhando de
-só guardar as moedas. Roda primeiro **só no computador do dono**. Vai para o GitHub (privado) e para
+só guardar as moedas. Roda primeiro **só no computador do dono**. Vai para o GitHub (público, como portfólio; ver [seguranca.md](seguranca.md)) e para
 a VPS só depois que o protótipo der resultado de verdade.
 
 Inspiração: o Pool Desk (análise em [referencia-pool-desk.md](referencia-pool-desk.md)). Fonte de dados
@@ -95,6 +95,8 @@ O que o RaiaFi **vigia e prepara para 1 clique** (o Revert não faz):
 
 ## Segurança
 
+Modelo de ameaças completo (carteira, repositório público, serviço pago) em [seguranca.md](seguranca.md).
+
 - Servidor escuta **só em 127.0.0.1**. Nada exposto na rede.
 - Nenhum segredo no código. `.env` fora do git (por enquanto nem é necessário: o MCP público não tem chave).
 - Antes de assinar, tela de revisão em português: o que a transação faz, rede, contrato, valores,
@@ -135,7 +137,7 @@ Pastas previstas: `app/` (telas), `app/lib/revert/` (cliente MCP + tipos), `app/
 | 4 | Robô em **modo sombra**: segue as regras e anota o que faria (remontar, coletar, sair), sem assinar nada; compara o resultado imaginado com o real | não |
 | 5 | Conectar MetaMask; Montar posição (com swap para a proporção); coletar, reinvestir, remontar, sacar; tela de revisão; lista de contratos | sim, cada ação assinada pelo dono |
 | 6 | Piloto automático (Auto-Range, Auto-Compound, Auto-Exit); robô local com regras vigiadas; regras de risco ativas | sim, dentro dos limites |
-| 7 | GitHub privado + VPS com login | — |
+| 7 | GitHub público (portfólio) + VPS com login; depois, serviço pago para outras pessoas | — |
 
 Regra do dono (2026-12-12): **tudo o que dá para fazer só lendo vem antes** de qualquer coisa que acione a
 MetaMask. Histórico, central de avisos e CSV já saíram na fase 1.

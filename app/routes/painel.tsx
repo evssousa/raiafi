@@ -4,6 +4,7 @@ import type { Route } from "./+types/painel";
 import { Acao } from "~/components/Acao";
 import { Dica } from "~/components/Dica";
 import { naoSugerir, vigiarPerdaTotal } from "~/lib/avisos.server";
+import { ganhosPorDia, poolsParaGanhos } from "~/lib/ganhos.server";
 import { PoolCartao, PoolLinha } from "~/components/PoolCartao";
 import { Ic } from "~/components/Shell";
 import { RedeP, Tks } from "~/components/Tokens";
@@ -66,6 +67,7 @@ export async function loader({ request }: Route.LoaderArgs) {
     opcoes,
     filtro: { rede: fRede, moeda: fMoeda },
     perdaTotalPct,
+    hoje: ganhosPorDia(poolsParaGanhos(visiveis), 1)[0] ?? null,
     conf: { total: checagens.reduce((a, x) => a + x.c.length, 0), ok: checagens.reduce((a, x) => a + x.c.filter((c) => c.ok).length, 0), divergentes },
     abertas: abertas.map((p) => ({ ...p, fluxos: [] })),
     fechadas: todas.length - abertas.length,
@@ -182,6 +184,24 @@ export default function Painel({ loaderData: d }: Route.ComponentProps) {
           {d.abertas.map((p) => (d.prefs.cartao === "compacto" ? <PoolLinha key={p.chave} p={p} /> : <PoolCartao key={p.chave} p={p} />))}
         </div>
         <div className="stack">
+          <div className="c">
+            <div className="ch">
+              <h3>Ganho de hoje<Dica texto="Taxas recebidas hoje mais a subida ou descida das moedas, já tirando o gás. Todas as pools visíveis, sem filtro." /></h3>
+              {d.hoje?.desde && <span className="r lb">desde {new Date(d.hoje.desde).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}</span>}
+            </div>
+            {d.hoje ? (
+              <>
+                <div className={`m ${classe(d.hoje.total)}`} style={{ font: "600 26px var(--mono)" }}>{sinal(d.hoje.total)}</div>
+                <div className="lines" style={{ marginTop: 10 }}>
+                  <div><span>Taxas</span><b className="up">{sinal(d.hoje.taxas)}</b></div>
+                  <div><span>Subida e descida das moedas</span><b className={classe(d.hoje.moedas)}>{sinal(d.hoje.moedas)}</b></div>
+                </div>
+              </>
+            ) : (
+              <p className="dim" style={{ margin: 0, fontSize: 13 }}>O RaiaFi começa a medir nesta leitura.</p>
+            )}
+            <Link to="/analises" className="b g sm" style={{ marginTop: 12 }}>Ver dia a dia</Link>
+          </div>
           <div className="c">
             <div className="ch">
               <h3>Conferência dos números</h3>

@@ -2,6 +2,7 @@
 import { registrarLeitura } from "../avisos.server";
 import { lerAjustes } from "../config.server";
 import { comCache } from "../db.server";
+import { registrarFotos } from "../ganhos.server";
 import { DEX_COM_HISTORICO, DEXS, fee, type Rede } from "../redes";
 import { chamar } from "./cliente.server";
 import type { FluxoCaixa, HistoricoPool, Paginado, PoolDescoberta, PosicaoDetalhe, PosicaoLista, Token } from "./tipos";
@@ -128,6 +129,7 @@ export async function posicoesMontadas(endereco: string, redes: Rede[], ocultas:
   if (!velho) {
     try {
       registrarLeitura(posicoes, lerAjustes().perdaPosicaoPct);
+      registrarFotos(posicoes);
     } catch (e) {
       console.error("RaiaFi: não deu para registrar avisos", e);
     }

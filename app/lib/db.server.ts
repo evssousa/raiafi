@@ -33,6 +33,12 @@ export function banco(): DatabaseSync {
       lido INTEGER NOT NULL DEFAULT 0
     );
     -- leituras da situação de cada pool (dentro/fora), para o tempo na faixa quando o Revert não tem histórico
+    -- foto dos números acumulados de cada pool (no máximo a cada 10 min), para o ganho de cada dia
+    CREATE TABLE IF NOT EXISTS fotos (
+      chave TEXT NOT NULL, em INTEGER NOT NULL,
+      valor REAL NOT NULL, taxas REAL NOT NULL, resultado REAL NOT NULL, gas REAL NOT NULL, investido REAL NOT NULL,
+      PRIMARY KEY (chave, em)
+    );
     CREATE TABLE IF NOT EXISTS amostras (chave TEXT NOT NULL, em INTEGER NOT NULL, dentro INTEGER NOT NULL, PRIMARY KEY (chave, em));
     CREATE TABLE IF NOT EXISTS cache (
       chave TEXT PRIMARY KEY,

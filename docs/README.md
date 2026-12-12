@@ -9,7 +9,7 @@ e o que vem a seguir.
 O RaiaFi é um robô de pools de liquidez concentrada: procura as melhores pools, sugere a faixa,
 monta, remonta, coleta e reinveste com regras validadas em simulação, e compara tudo com "só guardar".
 Usa o MCP do Revert (dados, backtest, transações sem assinatura) e a MetaMask do dono para assinar.
-**Nunca guarda chave privada.** Roda só no computador do dono; GitHub privado e VPS depois que der
+**Nunca guarda chave privada.** Roda só no computador do dono; GitHub (público, como portfólio) e VPS depois que der
 resultado. Domínios planejados: raiafi.app (principal) e raiafi.com.br.
 
 ## Documentos
@@ -17,6 +17,7 @@ resultado. Domínios planejados: raiafi.app (principal) e raiafi.com.br.
 | Arquivo | Conteúdo |
 |---|---|
 | [plano.md](plano.md) | Princípios, redes, telas, regras de risco, estratégias, Laboratório, segurança, arquitetura, fases |
+| [seguranca.md](seguranca.md) | Modelo de ameaças: carteira, repositório público, serviço pago; o que já está feito |
 | [revert-mcp.md](revert-mcp.md) | O que o MCP do Revert oferece: redes, ferramentas, fluxo de transação, parâmetros das automações |
 | [referencia-pool-desk.md](referencia-pool-desk.md) | Análise do vídeo do Pool Desk (inspiração) e onde o RaiaFi faz melhor |
 | [pool-desk-transcricao.txt](pool-desk-transcricao.txt) | Transcrição do vídeo, com minutagem |
@@ -43,12 +44,14 @@ Legenda: ✅ feito · 🔄 em andamento · ⏳ próximo · 💤 depois · ❓ es
 | 4 | Robô em modo sombra: anota o que faria, sem assinar — só leitura | 💤 |
 | 5 | MetaMask e ações assinadas (montar, coletar, reinvestir, remontar, sacar) | 💤 |
 | 6 | Piloto automático (Auto-Range, Auto-Compound, Auto-Exit), limites de risco ativos | 💤 |
-| 7 | GitHub privado + VPS com login | 💤 |
+| 1 | Ganhos por dia (taxas e moedas, medidos pelo RaiaFi a cada leitura) | ✅ |
+| 1 | Travas de segurança da página: CSP com chave, fontes e logos locais, versões exatas ([seguranca.md](seguranca.md)) | ✅ |
+| 7 | GitHub público (portfólio) + VPS com login; depois, serviço pago para outras pessoas | 💤 |
 
 ## Próximos passos
 
-1. Fase 1: o dono reinicia o `npm run dev` e usa por uns dias: Avisos, tempo na faixa, filtros, CSV,
-   Histórico e o celular. Ajustar o que aparecer.
+1. Fase 1: o dono usa por uns dias com `npm run usar` (Ganhos por dia, Avisos, tempo na faixa,
+   filtros, CSV, Histórico, celular). Ajustar o que aparecer.
 2. Fase 1: ajustes que aparecerem nesse teste (Robinhood, PancakeSwap na BNB, posições encerradas);
    confirmar o explorador de blocos da Robinhood Chain.
 3. Fase 2: Laboratório (simulação de faixas com `simulate_position_range`, selo "validada", coluna
@@ -58,7 +61,7 @@ Legenda: ✅ feito · 🔄 em andamento · ⏳ próximo · 💤 depois · ❓ es
 ## Pendências suas
 
 - Registrar raiafi.app e raiafi.com.br quando decidir (conferidos livres em 2026-12-12).
-- Reiniciar o `npm run dev` (Ctrl+C e de novo) para carregar as páginas novas e dizer se os números
+- Parar o `npm run dev` e passar a usar `npm run usar` (versão com todas as travas) e dizer se os números
   batem com o site do Revert (botão "Ver no Revert"). As pools pequenas já foram ocultadas. Para a fase 5 (MetaMask), criar uma **carteira separada** só para o RaiaFi.
 - Em **Ajustes e limites**, escolher um perfil (Cuidadoso, Equilibrado ou Ousado) e dizer se as
   explicações ficaram claras. Hoje está no Equilibrado; dá para mudar quando quiser.

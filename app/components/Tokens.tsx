@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { REDES, type Rede } from "~/lib/redes";
 
-const LOGO: Record<string, string> = { ETH: "eth", WETH: "eth", USDC: "usdc", "USDC.E": "usdc", USDT: "usdt", USDT0: "usdt", BNB: "bnb", WBNB: "bnb", POL: "matic", WPOL: "matic", MATIC: "matic", WMATIC: "matic", BTCB: "btc", WBTC: "btc", DAI: "dai", CAKE: "cake", LINK: "link", UNI: "uni" };
+// logos guardados em public/tokens (vindos do spothq/cryptocurrency-icons, CC0): nada é buscado fora
+const LOGO: Record<string, string> = { ETH: "eth", WETH: "eth", USDC: "usdc", "USDC.E": "usdc", USDT: "usdt", USDT0: "usdt", BNB: "bnb", WBNB: "bnb", POL: "matic", WPOL: "matic", MATIC: "matic", WMATIC: "matic", BTCB: "btc", WBTC: "btc", DAI: "dai", LINK: "link", UNI: "uni" };
 const COR: Record<string, string> = { USDG: "#2F8F5B", NVDA: "#76B900", TSLA: "#C8102E", AAPL: "#555", AMZN: "#FF9900" };
 const ACOES = new Set(["NVDA", "TSLA", "AAPL", "AMZN", "MSFT", "GOOGL", "META", "SPCX", "COIN", "HOOD"]);
 
@@ -9,7 +10,7 @@ export function Tk({ s }: { s: string }) {
   const S = s.toUpperCase();
   const [falhou, setFalhou] = useState(false);
   if (LOGO[S] && !falhou)
-    return <img src={`https://cdn.jsdelivr.net/gh/spothq/cryptocurrency-icons@master/svg/color/${LOGO[S]}.svg`} alt={s} width={26} height={26} onError={() => setFalhou(true)} />;
+    return <img src={`/tokens/${LOGO[S]}.svg`} alt={s} width={26} height={26} onError={() => setFalhou(true)} />;
   if (ACOES.has(S))
     return (
       <span className="tk eq" style={{ background: COR[S] ?? "#33424d" }}>

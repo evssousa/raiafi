@@ -3,6 +3,7 @@ import type { Route } from "./+types/exportar";
 import { tempoNaFaixa } from "~/lib/avisos.server";
 import { lerAjustes, listarCarteiras, listarOcultas } from "~/lib/config.server";
 import { montarCsv, num, txt } from "~/lib/csv";
+import { ganhosPorDia, poolsParaGanhos } from "~/lib/ganhos.server";
 import { REDES } from "~/lib/redes";
 import { eventos, posicoesMontadas, velas } from "~/lib/revert/dados.server";
 import { conferirHost } from "~/lib/seguranca.server";
@@ -13,7 +14,7 @@ export async function loader({ request }: Route.LoaderArgs) {
   // rota de recurso: o loader do root não roda aqui, então a trava de Host vem aqui também
   conferirHost(request);
   const q = new URL(request.url).searchParams;
-  const o = q.get("o") === "historico" ? "historico" : "pools";
+  const o = q.get("o") === "historico" ? "historico" : q.get("o") === "dias" ? "dias" : "pools";
   const ver = q.get("ver") ?? "";
   const ajustes = lerAjustes();
   const lidas = await Promise.all(listarCarteiras().map((c) => posicoesMontadas(c.endereco, ajustes.redes, listarOcultas())));
@@ -22,7 +23,16 @@ export async function loader({ request }: Route.LoaderArgs) {
   const rede = (r: string) => REDES[r as keyof typeof REDES]?.nome ?? r;
 
   let csv: string;
-  if (o === "pools") {
+  if (o === "dias") {
+    const dias = ganhosPorDia(poolsParaGanhos(lidas.flatMap((l) => l.posicoes)), 365);
+    csv = montarCsv(
+      ["Dia", "Pool", "Taxas (US$)", "Moedas (US$)", "Gás (US$)", "Total (US$)", "Observação"],
+      dias.flatMap((d) => [
+        [txt(d.dia), txt("TOTAL DO DIA"), num(d.taxas), num(d.moedas), num(d.gas), num(d.total), txt([d.desde ? `medido desde ${new Date(d.desde).toLocaleTimeString("pt-BR")}` : "", d.diasJuntos > 1 ? `${d.diasJuntos} dias juntos` : ""].filter(Boolean).join("; "))],
+        ...d.pools.map((p) => [txt(d.dia), txt(p.par), num(p.taxas), num(p.moedas), num(p.gas), num(p.total), txt(p.nova ? "montada no dia" : "")]),
+      ]),
+    );
+  } else if (o === "pools") {
     const graficos = await Promise.allSettled(todas.map((p) => (p.status === "fechada" ? Promise.resolve(null) : velas(p, 720))));
     csv = montarCsv(
       ["Par", "Rede", "DEX", "Fee", "Posição", "Status", "Oculta", "Na pool (US$)", "Investido (US$)", "Resultado (US$)", "Resultado (%)", "Taxas geradas (US$)", "Taxas a coletar (US$)", "Taxas coletadas (US$)", "Contra só guardar (US$)", "Gás (US$)", "Faixa mín", "Faixa máx", "Preço agora", "Tempo na faixa (%)", "Idade (dias)", "Montada em"],

@@ -13,7 +13,7 @@ Precisa do Node 24 ou mais novo.
 ```
 npm install
 npm run dev        # desenvolvimento: http://127.0.0.1:4780
-npm run build && npm start   # versão final, também só em 127.0.0.1:4780
+npm run usar       # uso do dia a dia: versão final com todas as travas de segurança (CSP), em 127.0.0.1:4780
 ```
 
 O servidor só escuta no próprio computador. Os ajustes e o cache ficam em `dados/raiafi.sqlite`
