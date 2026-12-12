@@ -46,8 +46,8 @@ Legenda: ✅ feito · 🔄 em andamento · ⏳ próximo · 💤 depois · ❓ es
 
 ## Próximos passos
 
-1. Fase 1: o dono abre o app (`npm run dev`, http://127.0.0.1:4780), cola o endereço público em Ajustes
-   e confere se os números batem com o site do Revert (resultado, taxas, contra só guardar).
+1. Fase 1: o dono reinicia o `npm run dev`, oculta as pools pequenas, testa o modo compacto e olha a
+   Conferência; dizer quais das ideias novas quer (avisos de fora da faixa, tempo na faixa, CSV etc.).
 2. Fase 1: ajustes que aparecerem nesse teste (Robinhood, PancakeSwap na BNB, posições encerradas);
    confirmar o explorador de blocos da Robinhood Chain.
 3. Fase 2: Laboratório (simulação de faixas com `simulate_position_range`, selo "validada", coluna
@@ -57,6 +57,6 @@ Legenda: ✅ feito · 🔄 em andamento · ⏳ próximo · 💤 depois · ❓ es
 ## Pendências suas
 
 - Registrar raiafi.app e raiafi.com.br quando decidir (conferidos livres em 2026-12-12).
-- Abrir o app e colar em **Ajustes** o endereço público da carteira das pools (nunca a frase-semente);
-  dizer se os números batem com o site do Revert. Para a fase 3, criar uma **carteira separada** só para o RaiaFi.
+- Reiniciar o `npm run dev` (Ctrl+C e de novo) para carregar as páginas novas; ocultar as pools que
+  não fecha e dizer se a Conferência e os números batem com o site do Revert. Para a fase 3, criar uma **carteira separada** só para o RaiaFi.
 - Definir o capital inicial e a perda máxima (ficam em Ajustes e limites; dá para mudar depois).

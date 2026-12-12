@@ -1,12 +1,15 @@
 import { data as resposta, Link } from "react-router";
 import type { Route } from "./+types/pool";
+import { Acao } from "~/components/Acao";
 import { Atualizar } from "~/components/Atualizar";
+import { ListaConferencia } from "~/components/Conferencia";
+import { listarOcultas } from "~/lib/config.server";
 import { TEXTO_STATUS } from "~/components/PoolCartao";
 import { RedeP, Tk, Tks } from "~/components/Tokens";
 import { Velas } from "~/components/Velas";
 import { classe, data, duracao, fm, pct, preco, sinal, usd } from "~/lib/formato";
 import { DEXS, ehRede, REDES } from "~/lib/redes";
-import { detalheDaPosicao, eventos, montarPosicao, velas } from "~/lib/revert/dados.server";
+import { conferir, detalheDaPosicao, eventos, montarPosicao, velas } from "~/lib/revert/dados.server";
 
 export const meta = ({ loaderData: d }: Route.MetaArgs) => [{ title: `${d ? d.p.par.join("/") : "Pool"} · RaiaFi` }];
 
@@ -15,6 +18,7 @@ export async function loader({ params }: Route.LoaderArgs) {
   if (!ehRede(rede) || !(protocolo in DEXS) || !/^\d{1,12}$/.test(id)) throw resposta("Endereço de pool inválido", { status: 404 });
   const det = await detalheDaPosicao(rede, protocolo, id);
   const p = montarPosicao(det.dados);
+  p.oculta = listarOcultas().has(p.chave);
   let grafico: Awaited<ReturnType<typeof velas>> = null;
   let semGrafico = "";
   try {
@@ -23,7 +27,7 @@ export async function loader({ params }: Route.LoaderArgs) {
   } catch {
     semGrafico = "Não deu para ler o histórico de preço agora.";
   }
-  return { p: { ...p, fluxos: [] }, ev: eventos(p), grafico, semGrafico, em: det.em, velho: det.velho };
+  return { p: { ...p, fluxos: [] }, conf: conferir(p), ev: eventos(p), grafico, semGrafico, em: det.em, velho: det.velho };
 }
 
 const COR_EV: Record<string, string> = { "Montagem inicial": "var(--tx)", Aporte: "var(--pri)", Retirada: "var(--warn)", "Coleta de taxas": "var(--up)", Reinvestimento: "var(--up)" };
@@ -50,11 +54,15 @@ export default function Pool({ loaderData: d }: Route.ComponentProps) {
         </div>
         <div className="acts">
           <Atualizar prefixo={`det:${p.rede}:${p.protocolo}:${p.id}`} />
+          <Acao o={p.oculta ? "mostrar" : "ocultar"} campos={{ chave: p.chave }} className="b g" titulo={p.oculta ? "Voltar a contar esta pool nos totais" : "Tira dos totais e do Painel; continua na carteira"}>
+            {p.oculta ? "Mostrar nos totais" : "Ocultar"}
+          </Acao>
           <button className="b g" disabled title="Chega na fase 3, assinando na MetaMask">Remontar</button>
           <button className="b g" disabled title="Chega na fase 3">Aumentar</button>
           <button className="b g" disabled title="Chega na fase 3">Retirar parte</button>
         </div>
       </div>
+      {p.oculta && <div className="note w" style={{ marginBottom: 14 }}>Esta pool está <b>oculta</b>: não entra nos totais nem aparece no Painel.</div>}
       {d.velho && <div className="note w" style={{ marginBottom: 14 }}>O Revert não respondeu; mostrando a leitura de {new Date(d.em).toLocaleString("pt-BR")}.</div>}
 
       <div className="precos">
@@ -153,6 +161,13 @@ export default function Pool({ loaderData: d }: Route.ComponentProps) {
             <div className="lb">Contra só guardar as moedas<span className="help" title="Valor da posição menos o valor de ter só guardado as moedas depositadas (cálculo do Revert)">?</span></div>
             <div className={`big ${classe(p.contraGuardar)}`}>{sinal(p.contraGuardar)}</div>
             <p className="dim" style={{ margin: 0, fontSize: 12.5 }}>{p.contraGuardar >= 0 ? "A pool está ganhando de só guardar." : "Por enquanto, só guardar teria rendido mais."}</p>
+          </div>
+          <div className="c">
+            <div className="ch">
+              <h3>Conferência dos números</h3>
+              <span className={`r tag ${d.conf.every((x) => x.ok) ? "up" : "warn"}`}>{d.conf.filter((x) => x.ok).length} de {d.conf.length}</span>
+            </div>
+            <ListaConferencia c={d.conf} />
           </div>
         </div>
       </div>

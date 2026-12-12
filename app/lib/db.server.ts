@@ -6,8 +6,10 @@ let db: DatabaseSync | null = null;
 
 export function banco(): DatabaseSync {
   if (db) return db;
-  mkdirSync("dados", { recursive: true });
-  db = new DatabaseSync("dados/raiafi.sqlite");
+  // RAIAFI_DADOS permite outra pasta (ex.: testes sem mexer nos dados de verdade)
+  const pasta = process.env.RAIAFI_DADOS || "dados";
+  mkdirSync(pasta, { recursive: true });
+  db = new DatabaseSync(`${pasta}/raiafi.sqlite`);
   db.exec(`
     PRAGMA journal_mode = WAL;
     CREATE TABLE IF NOT EXISTS ajustes (chave TEXT PRIMARY KEY, valor TEXT NOT NULL);
@@ -16,6 +18,7 @@ export function banco(): DatabaseSync {
       apelido TEXT NOT NULL DEFAULT '',
       criada_em INTEGER NOT NULL
     );
+    CREATE TABLE IF NOT EXISTS ocultas (chave TEXT PRIMARY KEY, em INTEGER NOT NULL);
     CREATE TABLE IF NOT EXISTS cache (
       chave TEXT PRIMARY KEY,
       json TEXT NOT NULL,

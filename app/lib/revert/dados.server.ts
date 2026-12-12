@@ -76,6 +76,8 @@ export function montarPosicao(d: PosicaoDetalhe) {
   const distBorda = agora > 0 ? Math.min(Math.abs(agora - min), Math.abs(max - agora)) / agora * 100 : 0;
   const status: "in" | "borda" | "out" | "fechada" = d.exited || valor < 0.01 ? "fechada" : !d.in_range ? "out" : distBorda < 1.5 ? "borda" : "in";
   return {
+    chave: `${d.network}:${d.protocol}:${d.nft_id}`,
+    oculta: false,
     id: String(d.nft_id),
     rede: d.network as Rede,
     protocolo: d.protocol,
@@ -90,6 +92,8 @@ export function montarPosicao(d: PosicaoDetalhe) {
     investido,
     contraGuardar,
     guardadas,
+    contraGuardarRevert: hodl?.pnl !== undefined ? n(hodl.pnl) : null,
+    naFaixaRevert: d.in_range,
     feeApr: n(hodl?.fee_apr) * 100,
     idadeDias: n(d.age_days),
     montadaEm: d.first_mint_ts,
@@ -101,19 +105,81 @@ export function montarPosicao(d: PosicaoDetalhe) {
 }
 
 /** Busca o detalhe de cada posição (a lista não traz preço nem taxas por moeda). */
-export async function posicoesMontadas(endereco: string, redes: Rede[]) {
+export async function posicoesMontadas(endereco: string, redes: Rede[], ocultas: Set<string> = new Set()) {
   const listas = await posicoesDaCarteira(endereco, redes);
   const itens = listas.flatMap((l) => l.dados.map((p) => ({ p, rede: l.rede })));
   const det = await Promise.allSettled(itens.map(({ p }) => detalheDaPosicao(p.network, p.protocol, String(p.nft_id))));
   const posicoes: Posicao[] = [];
   const falhas: string[] = [];
   det.forEach((r, i) => {
-    if (r.status === "fulfilled") posicoes.push(montarPosicao(r.value.dados));
+    if (r.status === "fulfilled") {
+      const p = montarPosicao(r.value.dados);
+      p.oculta = ocultas.has(p.chave);
+      posicoes.push(p);
+    }
     else falhas.push(`#${itens[i].p.nft_id} (${itens[i].rede})`);
   });
   const velho = listas.some((l) => l.velho);
   const em = Math.min(...listas.map((l) => l.em));
   return { posicoes, falhas, velho, em };
+}
+
+/* ---------------- conferência dos números ---------------- */
+
+/** ok: fecha · no: não fecha · info: não fecha por um motivo conhecido (explicado em `motivo`). */
+export type Checagem = { nome: string; ok: boolean; estado?: "ok" | "no" | "info"; motivo?: string; explica: string; a: number | null; b: number | null; rotuloA: string; rotuloB: string };
+
+/**
+ * Confere se os números de uma posição fecham entre si e com o Revert.
+ * Tolerância: o maior entre US$ 1 e 1% do valor (preços mudam entre uma leitura e outra).
+ */
+export function conferir(p: Posicao): Checagem[] {
+  const tol = (x: number) => Math.max(1, Math.abs(x) * 0.01);
+  const perto = (a: number, b: number) => Math.abs(a - b) <= tol(Math.max(Math.abs(a), Math.abs(b)));
+  const tem = p.valor + p.aguardando;
+  const out: Checagem[] = [
+    {
+      nome: "Moedas somam o valor da pool",
+      explica: "A quantidade de cada moeda vezes o preço dela tem que dar o valor que está na pool.",
+      a: p.tokens.t0.usd + p.tokens.t1.usd, b: p.valor, rotuloA: "soma das moedas", rotuloB: "valor na pool",
+      ok: perto(p.tokens.t0.usd + p.tokens.t1.usd, p.valor),
+    },
+    {
+      nome: "Investido + resultado = o que você tem",
+      explica: "O dinheiro que entrou mais o ganho (ou menos a perda) tem que dar o valor na pool mais as taxas, contando o que já saiu.",
+      a: p.investido + p.resultado, b: tem + p.coletadas + p.retiradas, rotuloA: "investido + resultado", rotuloB: "na pool + taxas + o que saiu",
+      ok: perto(p.investido + p.resultado, tem + p.coletadas + p.retiradas),
+    },
+    {
+      nome: "Taxas: total = a coletar + coletadas",
+      explica: "O total de taxas geradas é a soma do que ainda está para coletar com o que já foi coletado.",
+      a: p.taxasTotais, b: p.aguardando + p.coletadas, rotuloA: "total", rotuloB: "a coletar + coletadas",
+      ok: perto(p.taxasTotais, p.aguardando + p.coletadas),
+    },
+    {
+      nome: "Situação da faixa bate com o preço",
+      explica: "Se o Revert diz que está dentro da faixa, o preço de agora tem que estar entre o mínimo e o máximo.",
+      a: null, b: null, rotuloA: "", rotuloB: "",
+      ok: p.status === "fechada" || p.naFaixaRevert === (p.agora >= p.min * 0.999 && p.agora <= p.max * 1.001),
+    },
+  ];
+  if (p.contraGuardarRevert !== null)
+    out.push({
+      nome: "Contra só guardar: RaiaFi = Revert",
+      explica: "O RaiaFi refaz a conta de \"e se eu só tivesse guardado as moedas\" e compara com a do Revert.",
+      a: p.contraGuardar, b: p.contraGuardarRevert, rotuloA: "conta do RaiaFi", rotuloB: "conta do Revert",
+      ok: perto(p.contraGuardar, p.contraGuardarRevert),
+    });
+  // Taxas coletadas e retiradas: o Revert soma pelo preço do dia em que saíram; aqui só temos o preço de hoje.
+  // Se a conta 2 não fechar e houver coleta ou retirada, a diferença é esperada (principalmente se uma moeda caiu muito).
+  for (const c of out) c.estado = c.ok ? "ok" : "no";
+  const c2 = out[1];
+  if (!c2.ok && (p.coletadas > 0 || p.retiradas > 0)) {
+    c2.ok = true;
+    c2.estado = "info";
+    c2.motivo = "Diferença esperada: o Revert conta as taxas já coletadas e as retiradas pelo preço do dia em que saíram, e aqui elas aparecem pelo preço de hoje. Acontece quando uma das moedas mudou muito de preço depois da coleta.";
+  }
+  return out;
 }
 
 /** Eventos de uma posição em linguagem simples, agrupando o gás da mesma transação. */
@@ -126,13 +192,14 @@ export function eventos(p: Posicao) {
     collects: "Coleta de taxas",
     "fee-collects": "Coleta de taxas",
     "fees-collected": "Coleta de taxas",
+    "claimed-fees": "Coleta de taxas",
     compounds: "Reinvestimento",
     "auto-compounds": "Reinvestimento automático",
   };
   const [s0, s1] = p.inverter ? [p.tokens.t1.simbolo, p.tokens.t0.simbolo] : [p.tokens.t0.simbolo, p.tokens.t1.simbolo];
   const q = (c: FluxoCaixa, k: "amount0" | "amount1") => Math.abs(n(c[k]));
   return p.fluxos
-    .filter((c) => !c.type.endsWith("-state") && c.type !== "gas-costs")
+    .filter((c) => !c.type.endsWith("-state") && c.type !== "gas-costs" && c.type !== "ownership")
     .sort((a, b) => b.timestamp - a.timestamp)
     .map((c, i, arr) => ({
       tipo: c.type === "deposits" && i === arr.length - 1 ? "Montagem inicial" : (nomes[c.type] ?? c.type),

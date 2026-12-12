@@ -100,3 +100,37 @@ export function adicionarCarteira(endereco: string, apelido: string) {
 export function removerCarteira(endereco: string) {
   banco().prepare("DELETE FROM carteiras WHERE endereco = ?").run(endereco.toLowerCase());
 }
+
+/* ---------- preferências de tela ---------- */
+
+export type Prefs = { cartao: "completo" | "compacto"; guiaVisto: boolean };
+const PREFS_PADRAO: Prefs = { cartao: "completo", guiaVisto: false };
+
+export function lerPrefs(): Prefs {
+  const l = banco().prepare("SELECT valor FROM ajustes WHERE chave = 'prefs'").get() as { valor: string } | undefined;
+  try {
+    return { ...PREFS_PADRAO, ...(l ? (JSON.parse(l.valor) as Partial<Prefs>) : {}) };
+  } catch {
+    return PREFS_PADRAO;
+  }
+}
+
+export function salvarPrefs(p: Partial<Prefs>) {
+  const nova = { ...lerPrefs(), ...p };
+  banco().prepare("INSERT INTO ajustes (chave, valor) VALUES ('prefs', ?) ON CONFLICT(chave) DO UPDATE SET valor = excluded.valor").run(JSON.stringify(nova));
+}
+
+/* ---------- pools ocultas (saem das contagens, mas continuam na carteira) ---------- */
+
+/** Chave de uma posição: rede:protocolo:id (ex.: polygon:uniswapv3:3011824). */
+export const CHAVE_POSICAO = /^[a-z]+:[a-z0-9]+:\d{1,12}$/;
+
+export function listarOcultas(): Set<string> {
+  return new Set((banco().prepare("SELECT chave FROM ocultas").all() as { chave: string }[]).map((l) => l.chave));
+}
+
+export function definirOculta(chave: string, oculta: boolean) {
+  if (!CHAVE_POSICAO.test(chave)) return;
+  if (oculta) banco().prepare("INSERT OR IGNORE INTO ocultas (chave, em) VALUES (?, ?)").run(chave, Date.now());
+  else banco().prepare("DELETE FROM ocultas WHERE chave = ?").run(chave);
+}

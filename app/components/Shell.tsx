@@ -13,6 +13,8 @@ const ICONES = (
       <symbol id="i-rel" viewBox="0 0 24 24"><path d="M7 3h7l5 5v13H7z" /><path d="M14 3v5h5M10 17v-3M13 17v-5M16 17v-2" /></symbol>
       <symbol id="i-av" viewBox="0 0 24 24"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z" /><path d="M10 20.5a2 2 0 0 0 4 0" /></symbol>
       <symbol id="i-conf" viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h4M12 17h8" /><circle cx="16" cy="7" r="2" /><circle cx="10" cy="17" r="2" /></symbol>
+      <symbol id="i-ok" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" /><path d="m8 12.5 2.8 2.8L16.5 9.5" /></symbol>
+      <symbol id="i-guia" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" /><path d="M9.6 9.3a2.5 2.5 0 1 1 3.4 2.3c-.6.3-1 .8-1 1.5v.6M12 17.2v.1" /></symbol>
       <symbol id="i-volta" viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6" /></symbol>
       <symbol id="i-sync" viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.6M20 4v4h-4" /></symbol>
     </defs>
@@ -35,6 +37,11 @@ const MENU = [
   ["/relatorios", "rel", "Relatórios"],
   ["/avisos", "av", "Avisos"],
   ["/ajustes", "conf", "Ajustes e limites"],
+] as const;
+
+const AJUDA = [
+  ["/conferencia", "ok", "Conferência"],
+  ["/guia", "guia", "Guia para iniciantes"],
 ] as const;
 
 const cls = ({ isActive }: { isActive: boolean }) => (isActive ? "on" : "");
@@ -65,6 +72,15 @@ export function Shell({ carteira, children }: { carteira: string | null; childre
           <nav className="nav" aria-label="Menu principal">
             {MENU.map(([to, ic, nome]) => (
               <NavLink key={to} to={to} end={to === "/"} className={cls}>
+                <Ic n={ic} />
+                {nome}
+              </NavLink>
+            ))}
+          </nav>
+          <div className="lb">Ajuda</div>
+          <nav className="nav" aria-label="Ajuda">
+            {AJUDA.map(([to, ic, nome]) => (
+              <NavLink key={to} to={to} className={cls}>
                 <Ic n={ic} />
                 {nome}
               </NavLink>

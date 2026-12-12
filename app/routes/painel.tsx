@@ -1,23 +1,30 @@
 import { Link } from "react-router";
 import { Atualizar } from "~/components/Atualizar";
 import type { Route } from "./+types/painel";
-import { PoolCartao } from "~/components/PoolCartao";
+import { Acao } from "~/components/Acao";
+import { PoolCartao, PoolLinha } from "~/components/PoolCartao";
 import { Ic } from "~/components/Shell";
 import { RedeP, Tks } from "~/components/Tokens";
-import { lerAjustes, listarCarteiras } from "~/lib/config.server";
+import { lerAjustes, lerPrefs, listarCarteiras, listarOcultas } from "~/lib/config.server";
 import { classe, data, fm, pct, sinal, usd } from "~/lib/formato";
 import { REDES } from "~/lib/redes";
-import { eventos, posicoesMontadas } from "~/lib/revert/dados.server";
+import { conferir, eventos, posicoesMontadas } from "~/lib/revert/dados.server";
 
 export const meta = () => [{ title: "Painel · RaiaFi" }];
 
 export async function loader() {
   const carteiras = listarCarteiras();
   const ajustes = lerAjustes();
-  if (!carteiras.length) return { vazio: true as const };
-  const lidas = await Promise.all(carteiras.map((c) => posicoesMontadas(c.endereco, ajustes.redes)));
-  const todas = lidas.flatMap((l) => l.posicoes);
+  const prefs = lerPrefs();
+  if (!carteiras.length) return { vazio: true as const, prefs };
+  const ocultas = listarOcultas();
+  const lidas = await Promise.all(carteiras.map((c) => posicoesMontadas(c.endereco, ajustes.redes, ocultas)));
+  // pools ocultas saem de tudo: contagens, totais, onde o dinheiro está e últimas operações
+  const todas = lidas.flatMap((l) => l.posicoes).filter((p) => !p.oculta);
+  const nOcultas = lidas.reduce((a, l) => a + l.posicoes.filter((p) => p.oculta).length, 0);
   const abertas = todas.filter((p) => p.status !== "fechada").sort((a, b) => b.valor - a.valor);
+  const checagens = abertas.map((p) => ({ p, c: conferir(p) }));
+  const divergentes = checagens.filter((x) => x.c.some((c) => !c.ok)).map((x) => ({ url: `/pools/${x.p.rede}/${x.p.protocolo}/${x.p.id}`, par: x.p.par, n: x.c.filter((c) => !c.ok).length }));
   const soma = (f: (p: (typeof todas)[number]) => number, l = abertas) => l.reduce((a, p) => a + f(p), 0);
   const porRede: Record<string, number> = {};
   abertas.forEach((p) => (porRede[p.rede] = (porRede[p.rede] ?? 0) + p.valor));
@@ -27,6 +34,9 @@ export async function loader() {
     .slice(0, 6);
   return {
     vazio: false as const,
+    prefs,
+    nOcultas,
+    conf: { total: checagens.reduce((a, x) => a + x.c.length, 0), ok: checagens.reduce((a, x) => a + x.c.filter((c) => c.ok).length, 0), divergentes },
     abertas: abertas.map((p) => ({ ...p, fluxos: [] })),
     fechadas: todas.length - abertas.length,
     kpi: {
@@ -61,6 +71,7 @@ export default function Painel({ loaderData: d }: Route.ComponentProps) {
           </p>
           <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
             <Link className="b" to="/ajustes">Adicionar carteira</Link>
+            <Link className="b g" to="/guia">Ler o guia para iniciantes</Link>
             <Link className="b g" to="/descobrir">Ver pools no Descobrir</Link>
           </div>
         </div>
@@ -74,7 +85,7 @@ export default function Painel({ loaderData: d }: Route.ComponentProps) {
         <div>
           <h1>Painel</h1>
           <div className="lb">
-            {d.abertas.length} ativas · {d.foraDaFaixa} fora da faixa · lido do Revert às {new Date(d.em).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}
+            {d.abertas.length} ativas · {d.foraDaFaixa} fora da faixa ·{d.nOcultas > 0 && <> <Link to="/pools?ver=ocultas" className="mut">{d.nOcultas} ocultas</Link> ·</>} lido do Revert às {new Date(d.em).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}
             {d.velho && " · Revert sem resposta, mostrando a última leitura"}
           </div>
         </div>
@@ -83,6 +94,18 @@ export default function Painel({ loaderData: d }: Route.ComponentProps) {
           <Link className="b g" to="/descobrir"><Ic n="desc" />Descobrir pools</Link>
         </div>
       </div>
+      {!d.prefs.guiaVisto && (
+        <div className="boas">
+          <div>
+            <b>Primeira vez por aqui?</b>
+            <p>O guia explica em poucos minutos o que é uma pool, o que cada número quer dizer e como usar o RaiaFi.</p>
+          </div>
+          <div className="acts">
+            <Link className="b" to="/guia">Abrir o guia</Link>
+            <Acao o="guia" className="b g">Já sei usar</Acao>
+          </div>
+        </div>
+      )}
       {d.falhas.length > 0 && <div className="note w" style={{ marginBottom: 14 }}>Não deu para ler {d.falhas.length} posição(ões) agora: {d.falhas.join(", ")}. Tente atualizar em instantes.</div>}
       <div className="g4">
         <div className="c kpi hl">
@@ -96,7 +119,13 @@ export default function Painel({ loaderData: d }: Route.ComponentProps) {
       </div>
       <div className="main-side">
         <div className="stack">
-          <div className="lb" style={{ marginTop: 4 }}>Minhas pools de liquidez</div>
+          <div style={{ display: "flex", alignItems: "center", gap: 10, marginTop: 4 }}>
+            <div className="lb">Minhas pools de liquidez</div>
+            <div className="tabs" style={{ marginLeft: "auto" }} aria-label="Formato dos cartões">
+              <Acao o="cartao" campos={{ modo: "completo" }} className={d.prefs.cartao === "completo" ? "on" : ""} titulo="Cartões completos">Completo</Acao>
+              <Acao o="cartao" campos={{ modo: "compacto" }} className={d.prefs.cartao === "compacto" ? "on" : ""} titulo="Uma linha por pool">Compacto</Acao>
+            </div>
+          </div>
           {d.abertas.length === 0 && (
             <div className="c">
               <p style={{ margin: 0, color: "var(--mut)" }}>
@@ -104,9 +133,29 @@ export default function Painel({ loaderData: d }: Route.ComponentProps) {
               </p>
             </div>
           )}
-          {d.abertas.map((p) => <PoolCartao key={p.rede + p.id} p={p} />)}
+          {d.abertas.map((p) => (d.prefs.cartao === "compacto" ? <PoolLinha key={p.chave} p={p} /> : <PoolCartao key={p.chave} p={p} />))}
         </div>
         <div className="stack">
+          <div className="c">
+            <div className="ch">
+              <h3>Conferência dos números</h3>
+              <span className={`r tag ${d.conf.divergentes.length ? "warn" : "up"}`}>{d.conf.ok} de {d.conf.total}</span>
+            </div>
+            <p className="dim" style={{ margin: "0 0 10px", fontSize: 12.5 }}>O RaiaFi refaz as contas de cada pool e compara com o Revert a cada leitura.</p>
+            {d.conf.divergentes.length === 0 ? (
+              <p style={{ margin: 0, fontSize: 13.5 }}><span className="ok-l">✓</span> Todas as contas batem.</p>
+            ) : (
+              <ul className="ops">
+                {d.conf.divergentes.map((x) => (
+                  <li key={x.url} style={{ gridTemplateColumns: "1fr auto" }}>
+                    <Link to={x.url}><span className="no-l">!</span> {x.par.join("/")}</Link>
+                    <span className="dim">{x.n} conta(s) não fecham</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+            <Link to="/conferencia" className="b g sm" style={{ marginTop: 12 }}>Ver todas as contas</Link>
+          </div>
           <div className="c">
             <div className="ch"><h3>Robô</h3><span className="r tag">Fase 4</span></div>
             <div className="modo" aria-label="Modo do robô (chega na fase 4)">

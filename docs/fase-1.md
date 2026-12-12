@@ -86,6 +86,20 @@ Feito e testado com uma carteira pública qualquer da Polygon (removida depois d
   por engano).
 - Travas de segurança: só 127.0.0.1, `Host` e `Origin` conferidos.
 
+Pedidos do dono depois do primeiro uso (feitos em 2026-12-12):
+- **Ocultar pool**: tira a pool de todos os totais, do Painel e da Conferência; fica em Pools > Ocultas
+  com botão Mostrar. Guardado na tabela `ocultas` (chave `rede:protocolo:id`).
+- **Cartão compacto**: abas Completo/Compacto no Painel; preferência guardada em `ajustes` ('prefs').
+- **Conferência** (`/conferencia`, e um cartão no Painel e na Pool): 5 contas refeitas por pool, com
+  tolerância de US$ 1 ou 1%. A conta "investido + resultado = na pool + taxas + o que saiu" vira
+  aviso (≈) quando há taxas coletadas ou retiradas, porque o Revert as valoriza pelo preço do dia da
+  coleta e isso não dá para refazer aqui.
+- **Guia para iniciantes** (`/guia`) e cartão de boas-vindas no Painel até marcar como lido.
+- `RAIAFI_DADOS` muda a pasta do banco (usado para testar com uma cópia sem tocar nos dados do dono).
+
+Com uma cópia dos dados reais do dono (6 pools em BNB, Polygon e Robinhood): 29 de 30 contas fecharam.
+A única diferença era a WMATIC/OC (US$ 0,02 na pool, taxas coletadas no passado), explicada acima.
+
 Falta na fase 1:
 - Testar com a carteira real do dono (Robinhood, BNB com PancakeSwap, posições encerradas).
 - Explorador de blocos da Robinhood Chain (link de transação fica escondido até confirmar o endereço).
