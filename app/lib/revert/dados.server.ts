@@ -146,7 +146,8 @@ export async function posicoesMontadas(endereco: string, redes: Rede[], ocultas:
   det.forEach((r, i) => {
     if (r.status === "fulfilled") {
       const p = montarPosicao(r.value.dados);
-      p.oculta = ocultas.has(p.chave);
+      // encerrada fica oculta sozinha (volta se for reaberta); ganhos por dia não olham isso, contam tudo
+      p.oculta = ocultas.has(p.chave) || p.status === "fechada";
       posicoes.push(p);
     }
     else falhas.push(`#${itens[i].p.nft_id} (${itens[i].rede})`);
@@ -154,7 +155,7 @@ export async function posicoesMontadas(endereco: string, redes: Rede[], ocultas:
   try {
     for (const d of await encerradas(endereco, redes, new Set(posicoes.map((p) => p.chave)))) {
       const p = montarPosicao(d);
-      p.oculta = ocultas.has(p.chave);
+      p.oculta = true; // encerrada: fora das telas de pools, mas dentro dos ganhos por dia
       posicoes.push(p);
     }
   } catch (e) {
@@ -215,7 +216,7 @@ export function conferir(p: Posicao): Checagem[] {
   ];
   if (p.contraGuardarRevert !== null)
     out.push({
-      nome: "Contra só guardar: RaiaFi = Revert",
+      nome: "Ganho da pool: RaiaFi = Revert",
       explica: "O RaiaFi refaz a conta de \"e se eu só tivesse guardado as moedas\" e compara com a do Revert.",
       a: p.contraGuardar, b: p.contraGuardarRevert, rotuloA: "conta do RaiaFi", rotuloB: "conta do Revert",
       ok: perto(p.contraGuardar, p.contraGuardarRevert),

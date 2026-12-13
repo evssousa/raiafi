@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 import { Link, useFetcher, useSearchParams } from "react-router";
 import { Dica } from "~/components/Dica";
 import type { Route } from "./+types/descobrir";
@@ -69,19 +69,16 @@ const ICONE = { up: "✓", warn: "!", down: "✕" } as const;
 const emDinheiro = (texto: string, k: number) =>
   texto.replace(/⟦([su])(-?[\d.]+)⟧/g, (_, tipo: string, v: string) => (tipo === "s" ? sinal(Number(v) * k) : usd(Number(v) * k)));
 
-const PRAZOS = [7, 14, 30] as const;
 
 function Oportunidades({ limite }: { limite: number }) {
-  const [sp, setSp] = useSearchParams();
+  const [sp] = useSearchParams();
   const f = useFetcher<typeof loaderOportunidades>();
-  // o valor fica só na tela: muda os números na hora, sem nova consulta (o resultado é proporcional ao valor)
-  const [texto, setTexto] = useState(String(limite));
-  const valor = Math.min(10_000_000, Math.max(0, Number(texto.replace(/\./g, "").replace(",", ".")) || 0));
+  // Descobrir mostra a análise no seu limite por pool e no último mês; outro valor ou prazo é no Laboratório
+  const valor = limite || 1000;
   const k = valor / 1000;
-  const diasUrl = Number(sp.get("dias"));
-  const dias = (PRAZOS as readonly number[]).includes(diasUrl) ? diasUrl : 30;
+  const dias = 30;
   const filtro = new URLSearchParams();
-  for (const c of ["rede", "moedas", "dias"]) if (sp.get(c)) filtro.set(c, sp.get(c)!);
+  for (const c of ["rede", "moedas"]) if (sp.get(c)) filtro.set(c, sp.get(c)!);
   const chave = filtro.toString();
   useEffect(() => {
     f.load(`/descobrir/oportunidades${chave ? `?${chave}` : ""}`);
@@ -96,7 +93,7 @@ function Oportunidades({ limite }: { limite: number }) {
         <div>
           <h2>Boas oportunidades agora</h2>
           <p>
-            O RaiaFi pega as pools Uniswap que mais pagaram na semana e testa cada uma no passado: como se você tivesse colocado o seu dinheiro há alguns dias, numa faixa em volta do preço daquele dia, e não mexesse mais. Assim dá para ver o que sobraria em dólar, contando taxas e a subida e descida das moedas.
+            O RaiaFi pega as pools Uniswap que mais pagaram na semana e testa cada uma no passado: como se você tivesse colocado o seu dinheiro há 30 dias, numa faixa em volta do preço daquele dia, e não mexesse mais. Assim dá para ver o que sobraria em dólar, contando taxas e a subida e descida das moedas.
           </p>
         </div>
         {d && !carregando && (
@@ -108,38 +105,9 @@ function Oportunidades({ limite }: { limite: number }) {
         )}
       </div>
 
-      <div className="opo-sim">
-        <label>
-          <span>Quanto você tem para investir</span>
-          <span className="opo-valor">
-            <i>US$</i>
-            <input inputMode="numeric" value={texto} onChange={(e) => setTexto(e.target.value.replace(/[^\d.,]/g, "").slice(0, 12))} aria-label="Valor para investir, em dólares" />
-          </span>
-        </label>
-        <div>
-          <span>Por quantos dias</span>
-          <div className="seg">
-            {PRAZOS.map((p) => (
-              <button
-                key={p}
-                type="button"
-                className={dias === p ? "on" : ""}
-                onClick={() => {
-                  const n = new URLSearchParams(sp);
-                  if (p === 30) n.delete("dias");
-                  else n.set("dias", String(p));
-                  setSp(n, { preventScrollReset: true, replace: true });
-                }}
-              >
-                {p} dias
-              </button>
-            ))}
-          </div>
-        </div>
-        <p>
-          Os números de cada pool mudam para {usd(valor)} em {dias} dias. O teste olha para trás: mostra o que teria acontecido nos últimos {dias} dias (o Revert guarda até 30). Seu limite por pool em Ajustes é {usd(limite)}.
-        </p>
-      </div>
+      <p className="opo-base">
+        Números para <b>{usd(valor)}</b> (seu limite por pool em Ajustes) no <b>último mês</b>. Para calcular as taxas com outro valor ou outro prazo, use a calculadora do <Link to="/laboratorio" className="up">Laboratório</Link>.
+      </p>
 
       {carregando ? (
         <div className="opo-esp">
@@ -211,7 +179,6 @@ function Oportunidades({ limite }: { limite: number }) {
                     <span className="lb">Quanto colocar</span>
                     <p>
                       O RaiaFi sugere até <b>{usd(o.sugerido)}</b> nesta pool{o.risco === "Alto" ? <>: metade do seu limite por pool ({usd(o.limite)}), porque o risco é alto</> : <>, o seu limite por pool</>}.
-                      {valor > o.sugerido + 0.5 && <> <b className="warn">Os {usd(valor)} que você digitou passam disso.</b></>}
                     </p>
                   </div>
                   <div>

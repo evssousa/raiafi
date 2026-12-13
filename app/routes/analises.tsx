@@ -52,7 +52,7 @@ export async function loader({ request }: Route.LoaderArgs) {
   const semana = inicioDaSemanaEm(agora, fuso);
   const mes = inicioDoMes();
   // desde a primeira pool montada (até 1 ano), para dar semanas e meses completos
-  const primeira = Math.min(...posicoes.filter((p) => !p.oculta && p.montadaEm).map((p) => p.montadaEm * 1000), mes);
+  const primeira = Math.min(...posicoes.filter((p) => p.montadaEm).map((p) => p.montadaEm * 1000), mes);
   const desde = inicioDoDia(Math.max(primeira, agora - 365 * DIA, 0));
   const dias = await ganhosComEstimativa(posicoes, Math.min(desde, mes, hoje - 6 * DIA));
   // todos os dias do mês até hoje, com ou sem pools, para os gráficos
@@ -63,7 +63,7 @@ export async function loader({ request }: Route.LoaderArgs) {
     dias, hoje, ontem, semana, mes, calendario, fuso, ver,
     grupos: ver === "dia" ? null : agrupar(dias, ver, fuso),
     aSacar: aSacarAgora(posicoes),
-    encerradas: posicoes.filter((p) => !p.oculta && p.status === "fechada").length,
+    encerradas: posicoes.filter((p) => p.status === "fechada").length,
     velho: lidas.some((l) => l.velho),
     nomeMes: new Date(mes).toLocaleDateString("pt-BR", { month: "long", timeZone: fuso }),
   };
@@ -158,7 +158,7 @@ export default function Analises({ loaderData: d }: Route.ComponentProps) {
       <div className="top">
         <div>
           <h1>Ganhos por dia</h1>
-          <div className="lb">{d.nomeMes} até hoje · sem as pools ocultas</div>
+          <div className="lb">{d.nomeMes} até hoje · todas as pools do histórico, também as ocultas e encerradas</div>
         </div>
         <div className="acts">
           <Atualizar prefixo="det:" />

@@ -38,7 +38,7 @@ Legenda: ✅ feito · 🔄 em andamento · ⏳ próximo · 💤 depois · ❓ es
 | 0 | Plano completo ([plano.md](plano.md)) | ✅ |
 | 0 | Protótipo: v1 recusada (simples demais); v2 (cara de IA); v3 (perdeu informação); v4 no molde do Pool Desk, todas as telas ([prototipo-layout.html](prototipo-layout.html)) | ✅ v4 aprovada em 2026-12-12 |
 | 1 | Esqueleto local (React Router + SQLite), cliente do Revert, Ajustes, Painel, Pools, Pool, Descobrir (só leitura) | 🔄 pronto e testado com carteira pública; falta testar com a carteira do dono |
-| 2 | Laboratório (faixas e estratégias, selo "validada") — só leitura | 🔄 parte 1 pronta (faixas fixas, 4 pontos de partida, selo); falta a parte 2 (remontagem) |
+| 2 | Laboratório — só leitura | 🔄 calculadora de taxas pronta (valor + dias → taxas de cada pool); falta a parte 2 (remontagem e selo "validada") |
 | 3 | Análises e Relatórios mensais, ações tokenizadas (só acompanhar) — só leitura | 💤 |
 | 4 | Robô em modo sombra: anota o que faria, sem assinar — só leitura | 💤 |
 | 5 | MetaMask e ações assinadas (montar, coletar, reinvestir, remontar, sacar) | 💤 |
@@ -67,8 +67,9 @@ Legenda: ✅ feito · 🔄 em andamento · ⏳ próximo · 💤 depois · ❓ es
   batem com o site do Revert (botão "Ver no Revert"). As pools pequenas já foram ocultadas. Para a fase 5 (MetaMask), criar uma **carteira separada** só para o RaiaFi.
 - Abrir **Descobrir** e ler as "Boas oportunidades agora": dizer se o veredito, o risco e o "se der errado"
   ficaram claros. Hoje (mercado caiu ~30% no mês) nenhuma pool sai como "Boa oportunidade": é o esperado.
-- Abrir o **Laboratório**, testar as suas pools e dizer se a tabela (Em 30 dias, Partidas, Selo) e os
-  motivos ficaram claros. A EVAA/USDT aparece "não dá para confiar": o teste deu taxas absurdas (pool com
-  pouco dinheiro), então o RaiaFi não dá o selo.
+- Abrir o **Laboratório** (agora calculadora: valor + dias → taxas de cada pool) e dizer se ficou claro.
+  Conferir também o novo nome **Ganho da pool** (era "contra só guardar") no Painel, Pools e na página da pool.
+- Conferir em **Ganhos por dia** que os números agora contam todas as pools do histórico (ocultas e
+  encerradas também). Pools encerradas somem sozinhas de Painel e Pools e voltam se forem reabertas.
 - Em **Ajustes e limites**, escolher um perfil (Cuidadoso, Equilibrado ou Ousado) e dizer se as
   explicações ficaram claras. Hoje está no Equilibrado; dá para mudar quando quiser.

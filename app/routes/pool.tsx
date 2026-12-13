@@ -177,9 +177,9 @@ export default function Pool({ loaderData: d }: Route.ComponentProps) {
             </div>
           </div>
           <div className="c vs" style={{ borderLeftColor: p.contraGuardar >= 0 ? "var(--up)" : "var(--down)" }}>
-            <div className="lb">Contra só guardar as moedas<Dica t="contraGuardar" /></div>
+            <div className="lb">Ganho da pool<Dica t="contraGuardar" /></div>
             <div className={`big ${classe(p.contraGuardar)}`}>{sinal(p.contraGuardar)}</div>
-            <p className="dim" style={{ margin: 0, fontSize: 12.5 }}>{p.contraGuardar >= 0 ? "A pool está ganhando de só guardar." : "Por enquanto, só guardar teria rendido mais."}</p>
+            <p className="dim" style={{ margin: 0, fontSize: 12.5 }}>Taxas {usd(p.taxasTotais)} menos {usd(Math.max(0, p.taxasTotais - p.contraGuardar))} de perda com a mudança de preço. {p.contraGuardar >= 0 ? "As taxas cobriram a perda: a pool está valendo a pena." : "Por enquanto as taxas não cobriram a perda."}</p>
           </div>
           <div className="c">
             <div className="ch">

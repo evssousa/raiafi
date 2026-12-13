@@ -83,7 +83,8 @@ function estimar(p: Posicao, ancora: { em: number; taxas: number; resultado: num
 
 /** Ganhos por dia desde `desde`, com os dias antes da primeira medição estimados. */
 export async function ganhosComEstimativa(posicoes: Posicao[], desde: number) {
-  const vis = posicoes.filter((p) => !p.oculta);
+  // pelo histórico: todas as posições, visíveis, ocultas e encerradas (ocultar é só para as telas de pools)
+  const vis = posicoes;
   const primeiras = primeirasFotos(vis.map((p) => p.chave));
   const agora = Date.now();
   const est = new Map<string, FotoEstimada[]>();
@@ -123,7 +124,7 @@ export async function ganhosComEstimativa(posicoes: Posicao[], desde: number) {
 const COLETAS = new Set(["claimed-fees", "collects", "fee-collects", "fees-collected"]);
 
 /** Taxas geradas que ainda estão nas pools, esperando o saque (agora). */
-export const aSacarAgora = (posicoes: Posicao[]) => posicoes.filter((p) => !p.oculta && p.status !== "fechada").reduce((a, p) => a + p.aguardando, 0);
+export const aSacarAgora = (posicoes: Posicao[]) => posicoes.filter((p) => p.status !== "fechada").reduce((a, p) => a + p.aguardando, 0);
 
 /** Meia-noite do dia 1 deste mês, no fuso de Ajustes. */
 export const inicioDoMes = (t = Date.now()) => inicioDoMesEm(t, fusoAtual());

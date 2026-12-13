@@ -58,7 +58,7 @@ export default function Pools({ loaderData: d }: Route.ComponentProps) {
         <div className="c tw">
           <table>
             <thead>
-              <tr><th>Par<small>e a pool</small></th><th>Status</th><th>Na pool<Dica t="naPool" /></th><th>Taxas<Dica t="taxas" /><small>geradas</small></th><th>A coletar<Dica t="aColetar" /></th><th>Resultado<Dica t="resultado" /></th><th>Contra<Dica t="contraGuardar" /><small>só guardar</small></th><th>Na faixa<Dica t="tempoFaixa" /><small>do tempo</small></th><th>Idade</th><th>Nos totais</th></tr>
+              <tr><th>Par<small>e a pool</small></th><th>Status</th><th>Na pool<Dica t="naPool" /></th><th>Taxas<Dica t="taxas" /><small>geradas</small></th><th>A coletar<Dica t="aColetar" /></th><th>Resultado<Dica t="resultado" /></th><th>Ganho<Dica t="contraGuardar" /><small>da pool</small></th><th>Na faixa<Dica t="tempoFaixa" /><small>do tempo</small></th><th>Idade</th><th>Nos totais</th></tr>
             </thead>
             <tbody>
               {d.posicoes.map((p) => (
@@ -81,7 +81,7 @@ export default function Pools({ loaderData: d }: Route.ComponentProps) {
                   </td>
                   <td className="m dim">{fm(p.idadeDias, 0)} d</td>
                   <td onClick={(e) => e.stopPropagation()}>
-                    <Acao o={p.oculta ? "mostrar" : "ocultar"} campos={{ chave: p.chave }} titulo={p.oculta ? "Voltar a contar nos totais" : "Tirar dos totais e do Painel"}>{p.oculta ? "Mostrar" : "Ocultar"}</Acao>
+                    {p.status === "fechada" ? <span className="dim" title="Encerrada: fica oculta sozinha e volta se for reaberta. Continua contando em Ganhos por dia.">encerrada</span> : <Acao o={p.oculta ? "mostrar" : "ocultar"} campos={{ chave: p.chave }} titulo={p.oculta ? "Voltar a contar nos totais" : "Tirar dos totais e do Painel"}>{p.oculta ? "Mostrar" : "Ocultar"}</Acao>}
                   </td>
                 </tr>
               ))}

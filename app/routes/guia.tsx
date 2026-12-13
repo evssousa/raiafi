@@ -34,7 +34,7 @@ export default function Guia({ loaderData }: Route.ComponentProps) {
         Ao colocar suas moedas na pool, você vira um dos donos do caixa e <b>recebe parte dessas taxas</b>.
       </p>
       <p>
-        Em troca, a pool vai rebalanceando as suas moedas conforme o preço anda: quando o ETH sobe, ela vende um pouco de ETH; quando cai, compra. Por isso o RaiaFi sempre mostra se a pool está ganhando de <b>só guardar as moedas</b>.
+        Em troca, a pool vai rebalanceando as suas moedas conforme o preço anda: quando o ETH sobe, ela vende um pouco de ETH; quando cai, compra. Isso dá uma pequena perda quando o preço anda. Por isso o RaiaFi mostra o <b>Ganho da pool</b>: as taxas menos essa perda. Se for positivo, a pool está valendo a pena.
       </p>
 
       <h2>A faixa de preço</h2>

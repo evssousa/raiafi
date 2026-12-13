@@ -29,7 +29,7 @@ export async function loader({ request }: Route.LoaderArgs) {
   const lidas = await Promise.all(carteiras.map((c) => posicoesMontadas(c.endereco, ajustes.redes, ocultas)));
   // pools ocultas saem de tudo: contagens, totais, onde o dinheiro está e últimas operações
   const visiveis = lidas.flatMap((l) => l.posicoes).filter((p) => !p.oculta);
-  const nOcultas = lidas.reduce((a, l) => a + l.posicoes.filter((p) => p.oculta).length, 0);
+  const nOcultas = lidas.reduce((a, l) => a + l.posicoes.filter((p) => p.oculta && p.status !== "fechada").length, 0);
   const abertasTodas = visiveis.filter((p) => p.status !== "fechada");
 
   // limite de perda do total: sempre sobre todas as pools visíveis, sem filtro
@@ -70,8 +70,9 @@ export async function loader({ request }: Route.LoaderArgs) {
     filtro: { rede: fRede, moeda: fMoeda },
     perdaTotalPct,
     fuso: ajustes.fuso,
-    aSacar: aSacarAgora(visiveis),
-    hoje: (await ganhosComEstimativa(visiveis, Date.now())).find((x) => x.inicio === inicioDoDia(Date.now())) ?? null,
+    // ganhos pelo histórico: todas as posições, também as ocultas e encerradas
+    aSacar: aSacarAgora(lidas.flatMap((l) => l.posicoes)),
+    hoje: (await ganhosComEstimativa(lidas.flatMap((l) => l.posicoes), Date.now())).find((x) => x.inicio === inicioDoDia(Date.now())) ?? null,
     conf: { total: checagens.reduce((a, x) => a + x.c.length, 0), ok: checagens.reduce((a, x) => a + x.c.filter((c) => c.ok).length, 0), divergentes },
     abertas: abertas.map((p) => ({ ...p, fluxos: [] })),
     fechadas: todas.length - abertas.length,
@@ -149,7 +150,7 @@ export default function Painel({ loaderData: d }: Route.ComponentProps) {
           <div>
             <b>{d.pequenas.length === 1 ? "1 pool vale" : `${d.pequenas.length} pools valem`} menos de {usd(d.ocultarAbaixo)}</b>
             <p>
-              {d.pequenas.map((x) => `${x.par.join("/")} (${usd(x.valor)})`).join(", ")}. Ocultar tira dos totais e do Painel; a pool continua na carteira e volta em Pools &gt; Ocultas.
+              {d.pequenas.map((x) => `${x.par.join("/")} (${usd(x.valor)})`).join(", ")}. Ocultar tira dos totais e do Painel (Ganhos por dia continua contando); a pool continua na carteira e volta em Pools &gt; Ocultas.
             </p>
           </div>
           <div className="acts">
@@ -163,7 +164,7 @@ export default function Painel({ loaderData: d }: Route.ComponentProps) {
         <div className="c kpi hl">
           <div className="lb">Resultado líquido<Dica t="resultado" /></div>
           <div className={`v ${classe(k.resultado)}`}>{sinal(k.resultado)}<small className={classe(k.resultado)}>{pct(k.investido ? (k.resultado / k.investido) * 100 : 0)}</small></div>
-          <p>contra só guardar<Dica t="contraGuardar" /> <span className={classe(k.contraGuardar)}>{sinal(k.contraGuardar)}</span></p>
+          <p>ganho da pool<Dica t="contraGuardar" /> <span className={classe(k.contraGuardar)}>{sinal(k.contraGuardar)}</span></p>
         </div>
         <div className="c kpi"><div className="lb">Liquidez em pools<Dica t="naPool" /></div><div className="v">{usd(k.valor)}</div><p>investido {usd(k.investido)}</p></div>
         <div className="c kpi"><div className="lb">Taxas geradas pela pool<Dica t="taxas" /></div><div className="v up">{usd(k.taxas)}</div><p>{usd(k.aguardando)} aguardando coleta</p></div>

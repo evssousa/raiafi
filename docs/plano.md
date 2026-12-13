@@ -82,19 +82,20 @@ O que o RaiaFi **vigia e prepara para 1 clique** (o Revert não faz):
 
 ## Laboratório: como validar
 
-1. **Faixa fixa** (pronto, parte 1): `simulate_position_range` do Revert em ±2%, ±5%, ±10%, ±20% e na
-   faixa exata da sua posição. O Revert só simula "as últimas N horas até agora", então cada faixa é
-   montada em 4 **pontos de partida** (há 7, 14, 21 e 30 dias, em volta do preço daquele dia) e fica
-   parada até hoje. Mostra resultado, taxas, moedas, contra só guardar e tempo na faixa.
+1. **Calculadora de taxas** (pronto, 2026-12-13): a pessoa digita o valor e os dias (1 a 30) e escolhe a
+   largura (automática, estreita ±5%, média ±10%, larga ±20%). Para as 12 pools de nota mais alta, o
+   `simulate_position_range` do Revert monta a faixa há N dias em volta do preço daquele dia, parada até
+   hoje. Mostra taxas em N dias e por dia, tempo na faixa, valor no fim e risco do par, da que mais pagou
+   para a que menos pagou. Taxas acima de 500% ao ano aparecem como "conta exagerada" (pool rasa).
+   Papéis: **Descobrir** diz se a pool é segura (nota, risco, veredito); **Laboratório** faz a conta.
 2. **Estratégia com remontagem**: simulador próprio sobre `get_pool_history` (velas de 1 h, até 720 h).
    Regra por hora: se o preço passa o gatilho, remonta (cobra swap + gás + keeper); taxas da hora =
    volume da hora × taxa da pool × participação estimada da posição na liquidez ativa. Calibrado
    contra o `simulate_position_range` na mesma faixa sem remontagem (diferença aceitável: ±15%).
-3. **Selo "validada"** (parte 1): bate HODL no total de 30 dias **e** em pelo menos 3 dos 4 pontos de
-   partida, com perda do mês dentro do limite por posição de Ajustes. Sem selo se as taxas do teste
-   passarem de 500% ao ano (pool com pouco dinheiro: o backtest exagera) ou se a pool tiver menos de 3
-   partidas (pool nova). Semanas separadas de verdade vêm com o simulador próprio (item 2).
-   Depois: revalidar toda semana e avisar se perder o selo.
+3. **Selo "validada"** (volta com o item 2, para as regras do robô): o Ganho da pool positivo no mês
+   **e** em pelo menos 3 de 4 semanas, com perda dentro do limite por posição de Ajustes. Revalida toda
+   semana; se perder o selo, avisa. (A 1ª versão, com 4 pontos de partida, foi retirada em 2026-12-13:
+   o dono achou confusa.)
 4. Limite honesto: 30 dias é pouco. Mostrar sempre "simulação, não promessa". Em fase posterior, buscar
    histórico mais longo (subgraph da exchange) se o dono quiser.
 

@@ -36,7 +36,7 @@ export async function loader({ request }: Route.LoaderArgs) {
   } else if (o === "pools") {
     const graficos = await Promise.allSettled(todas.map((p) => (p.status === "fechada" ? Promise.resolve(null) : velas(p, 720))));
     csv = montarCsv(
-      ["Par", "Rede", "DEX", "Fee", "Posição", "Status", "Oculta", "Na pool (US$)", "Investido (US$)", "Resultado (US$)", "Resultado (%)", "Taxas geradas (US$)", "Taxas a coletar (US$)", "Taxas coletadas (US$)", "Contra só guardar (US$)", "Gás (US$)", "Faixa mín", "Faixa máx", "Preço agora", "Tempo na faixa (%)", "Idade (dias)", "Montada em"],
+      ["Par", "Rede", "DEX", "Fee", "Posição", "Status", "Oculta", "Na pool (US$)", "Investido (US$)", "Resultado (US$)", "Resultado (%)", "Taxas geradas (US$)", "Taxas a coletar (US$)", "Taxas coletadas (US$)", "Ganho da pool: taxas menos perda com o preço (US$)", "Gás (US$)", "Faixa mín", "Faixa máx", "Preço agora", "Tempo na faixa (%)", "Idade (dias)", "Montada em"],
       todas.map((p, i) => {
         const g = graficos[i];
         const t = tempoNaFaixa(p, g.status === "fulfilled" ? g.value : null);

@@ -209,14 +209,14 @@ async function analisar(q: PoolNota, prazo: Prazo) {
   if (!doisDolares)
     motivos.push(
       mes.contraGuardar >= 0
-        ? { tom: "up", texto: `A pool ganhou de só guardar as moedas: ${S(mes.contraGuardar)} no mês. As taxas cobriram a perda por estar na pool.` }
-        : { tom: contra30 < -3 ? "down" : "warn", texto: `A pool perdeu para só guardar as moedas: ${S(mes.contraGuardar)} no mês. As taxas não cobriram a perda por estar na pool.` },
+        ? { tom: "up", texto: `Ganho da pool no mês: ${S(mes.contraGuardar)}. As taxas cobriram a perda com a mudança de preço.` }
+        : { tom: contra30 < -3 ? "down" : "warn", texto: `Ganho da pool no mês: ${S(mes.contraGuardar)}. As taxas não cobriram a perda com a mudança de preço.` },
     );
   if (!doisDolares && mes.mercado < -50 && mes.contraGuardar >= 0)
     motivos.push(
       mes.resultado >= 0
-        ? { tom: "warn", texto: `As taxas compensaram a queda do mercado: só de guardar as moedas você teria ${S(mes.mercado)}. Se a queda for maior, não compensam.` }
-        : { tom: "warn", texto: `O prejuízo do teste veio do mercado, não da pool: só de guardar as moedas você teria ${S(mes.mercado)}. Se a queda continuar, as taxas não cobrem.` },
+        ? { tom: "warn", texto: `As moedas caíram no mês (${S(mes.mercado)} mesmo fora da pool), e as taxas compensaram. Se a queda for maior, não compensam.` }
+        : { tom: "warn", texto: `O prejuízo do teste veio da queda das moedas (${S(mes.mercado)} mesmo fora da pool), não da pool. Se a queda continuar, as taxas não cobrem.` },
     );
   if (rendeAno < 5) motivos.push({ tom: "warn", texto: `Rende pouco: as taxas do teste dão cerca de ${pct(rendeAno, 1)} ao ano.` });
   if (semana)

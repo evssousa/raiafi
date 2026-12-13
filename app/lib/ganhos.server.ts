@@ -65,7 +65,7 @@ export function primeirasFotos(chaves: string[]): Map<string, Foto> {
 }
 
 /**
- * Ganhos dia a dia, de `desde` (meia-noite) até hoje, das pools informadas (sem as ocultas).
+ * Ganhos dia a dia, de `desde` (meia-noite) até hoje, das pools informadas (todas as do histórico).
  * `estimadas`: fotos calculadas para antes da primeira foto medida de cada pool.
  */
 export function ganhosPorDia(pools: PoolInfo[], desde: number, estimadas: Map<string, FotoEstimada[]> = new Map()): GanhoDia[] {
@@ -125,7 +125,7 @@ export function ganhosPorDia(pools: PoolInfo[], desde: number, estimadas: Map<st
   return saida.reverse();
 }
 
-/** Monta a lista de pools para `ganhosPorDia` a partir das posições (sem as ocultas). */
+/** Monta a lista de pools para `ganhosPorDia` a partir das posições: todas, ocultas e encerradas também. */
 export function poolsParaGanhos(posicoes: Posicao[]): PoolInfo[] {
-  return posicoes.filter((p) => !p.oculta).map((p) => ({ chave: p.chave, par: p.par.join("/"), url: `/pools/${p.rede}/${p.protocolo}/${p.id}`, montadaEm: p.montadaEm, encerrada: p.status === "fechada" }));
+  return posicoes.map((p) => ({ chave: p.chave, par: p.par.join("/"), url: `/pools/${p.rede}/${p.protocolo}/${p.id}`, montadaEm: p.montadaEm, encerrada: p.status === "fechada" }));
 }
