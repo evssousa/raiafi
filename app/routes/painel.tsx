@@ -4,7 +4,8 @@ import type { Route } from "./+types/painel";
 import { Acao } from "~/components/Acao";
 import { Dica } from "~/components/Dica";
 import { naoSugerir, vigiarPerdaTotal } from "~/lib/avisos.server";
-import { ganhosComEstimativa } from "~/lib/ganhos-mes.server";
+import { aSacarAgora, ganhosComEstimativa } from "~/lib/ganhos-mes.server";
+import { horaEm } from "~/lib/fuso";
 import { inicioDoDia } from "~/lib/ganhos.server";
 import { PoolCartao, PoolLinha } from "~/components/PoolCartao";
 import { Ic } from "~/components/Shell";
@@ -68,6 +69,8 @@ export async function loader({ request }: Route.LoaderArgs) {
     opcoes,
     filtro: { rede: fRede, moeda: fMoeda },
     perdaTotalPct,
+    fuso: ajustes.fuso,
+    aSacar: aSacarAgora(visiveis),
     hoje: (await ganhosComEstimativa(visiveis, Date.now())).find((x) => x.inicio === inicioDoDia(Date.now())) ?? null,
     conf: { total: checagens.reduce((a, x) => a + x.c.length, 0), ok: checagens.reduce((a, x) => a + x.c.filter((c) => c.ok).length, 0), divergentes },
     abertas: abertas.map((p) => ({ ...p, fluxos: [] })),
@@ -188,12 +191,14 @@ export default function Painel({ loaderData: d }: Route.ComponentProps) {
           <div className="c">
             <div className="ch">
               <h3>Taxas de hoje<Dica texto="O que as pools pagaram hoje pelas trocas feitas com o seu dinheiro. Abaixo, a subida ou descida das moedas e o resultado do dia (os dois juntos, menos o gás). Todas as pools visíveis, sem filtro." /></h3>
-              {d.hoje?.estimado ? <span className="r tag est">parte estimada</span> : d.hoje?.desde ? <span className="r lb">desde {new Date(d.hoje.desde).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}</span> : null}
+              {d.hoje?.estimado ? <span className="r tag est">parte estimada</span> : d.hoje?.desde ? <span className="r lb">desde {horaEm(d.hoje.desde, d.fuso)}</span> : null}
             </div>
             {d.hoje ? (
               <>
                 <div className="m up" style={{ font: "600 26px var(--mono)" }}>{sinal(d.hoje.taxas)}</div>
                 <div className="lines" style={{ marginTop: 10 }}>
+                  <div><span>Já sacado hoje<Dica texto="Taxas que você coletou para a carteira hoje, pelo preço de hoje (podem ser de dias anteriores)." /></span><b>{d.hoje.sacado > 0 ? usd(d.hoje.sacado) : "—"}</b></div>
+                  <div><span>Falta sacar (agora)<Dica t="aColetar" /></span><b>{usd(d.aSacar)}</b></div>
                   <div><span>Subida e descida das moedas</span><b className={classe(d.hoje.moedas)}>{sinal(d.hoje.moedas)}</b></div>
                   <div><span>Gás</span><b>{d.hoje.gas > 0 ? sinal(-d.hoje.gas) : "—"}</b></div>
                   <div><span>Resultado do dia</span><b className={classe(d.hoje.total)}>{sinal(d.hoje.total)}</b></div>

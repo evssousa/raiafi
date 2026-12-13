@@ -52,7 +52,7 @@ Legenda: ✅ feito · 🔄 em andamento · ⏳ próximo · 💤 depois · ❓ es
 
 1. Fase 1: o dono usa por uns dias com `npm run usar` (Ganhos por dia, Avisos, tempo na faixa,
    filtros, CSV, Histórico, celular). Ajustar o que aparecer.
-2. Fase 1: ajustes que aparecerem nesse teste (Robinhood, PancakeSwap na BNB, posições encerradas);
+2. Fase 1: ajustes que aparecerem nesse teste (Robinhood, PancakeSwap na BNB; posições encerradas já entram desde 2026-12-12);
    confirmar o explorador de blocos da Robinhood Chain.
 3. Descobrir: calibrar as regras do veredito ("Boa oportunidade / Cuidado / Evite") com o uso; talvez
    uma página por pool com o gráfico e várias faixas testadas (vira o Laboratório).

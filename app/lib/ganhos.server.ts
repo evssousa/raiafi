@@ -1,7 +1,9 @@
 // Ganho de cada dia: o Revert só dá números acumulados (desde a montagem), então o RaiaFi tira uma foto
 // a cada leitura e o ganho do dia é a diferença entre a última foto do dia e a última do dia anterior.
 // Taxas do dia = diferença das taxas geradas. Moedas = o resto do resultado (subida e descida dos preços).
+import { fusoAtual } from "./config.server";
 import { banco } from "./db.server";
+import { chaveDiaEm, inicioDoDiaEm, proximoDia } from "./fuso";
 import type { Posicao } from "./revert/dados.server";
 
 const DEZ_MIN = 10 * 60 * 1000;
@@ -23,17 +25,12 @@ export function registrarFotos(posicoes: Posicao[]) {
   }
 }
 
-/** Início do dia (meia-noite no fuso deste computador). */
-export const inicioDoDia = (t: number) => {
-  const x = new Date(t);
-  return new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
-};
-const chaveDia = (t: number) => {
-  const x = new Date(t);
-  return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, "0")}-${String(x.getDate()).padStart(2, "0")}`;
-};
+/** Início do dia: meia-noite no fuso de Ajustes (padrão Brasília), não no fuso do computador. */
+export const inicioDoDia = (t: number) => inicioDoDiaEm(t, fusoAtual());
+export const diaSeguinte = (inicio: number) => proximoDia(inicio, fusoAtual());
+const chaveDia = (t: number) => chaveDiaEm(t, fusoAtual());
 
-export type GanhoPool = { chave: string; par: string; url: string; taxas: number; moedas: number; gas: number; total: number; nova: boolean; estimado: boolean };
+export type GanhoPool = { chave: string; par: string; url: string; taxas: number; moedas: number; gas: number; total: number; sacado: number; nova: boolean; estimado: boolean; encerrada: boolean };
 export type GanhoDia = {
   dia: string; // AAAA-MM-DD
   inicio: number;
@@ -41,6 +38,8 @@ export type GanhoDia = {
   moedas: number;
   gas: number;
   total: number;
+  /** taxas sacadas (coletadas) neste dia, pelo preço de hoje; podem ser de taxas geradas em dias anteriores */
+  sacado: number;
   /** a medição começou no meio do dia (hora da primeira foto) */
   desde: number | null;
   /** o dia soma mais de um dia (o RaiaFi ficou fechado) */
@@ -50,7 +49,7 @@ export type GanhoDia = {
   pools: GanhoPool[];
 };
 
-export type PoolInfo = { chave: string; par: string; url: string; montadaEm: number };
+export type PoolInfo = { chave: string; par: string; url: string; montadaEm: number; encerrada: boolean };
 /** Foto calculada (não medida): usada para os dias antes de o RaiaFi começar a medir. */
 export type FotoEstimada = Pick<Foto, "em" | "taxas" | "resultado" | "gas"> & { estimada: boolean };
 
@@ -84,11 +83,9 @@ export function ganhosPorDia(pools: PoolInfo[], desde: number, estimadas: Map<st
     porChave.set(p.chave, [...est, ...reais].sort((a, b) => a.em - b.em));
   }
   const saida: GanhoDia[] = [];
-  for (let ini = janela; ini <= hoje; ini += DIA) {
-    // recalcula a meia-noite a cada dia para não acumular erro de horário
-    const inicio = inicioDoDia(ini + 3600 * 1000);
-    const fim = inicio + DIA;
-    const dia: GanhoDia = { dia: chaveDia(inicio), inicio, taxas: 0, moedas: 0, gas: 0, total: 0, desde: null, diasJuntos: 1, estimado: false, pools: [] };
+  for (let inicio = janela; inicio <= hoje; inicio = diaSeguinte(inicio)) {
+    const fim = diaSeguinte(inicio);
+    const dia: GanhoDia = { dia: chaveDia(inicio), inicio, taxas: 0, moedas: 0, gas: 0, total: 0, sacado: 0, desde: null, diasJuntos: 1, estimado: false, pools: [] };
     for (const p of pools) {
       const fs = porChave.get(p.chave) ?? [];
       const doDia = fs.filter((f) => f.em >= inicio && f.em < fim);
@@ -112,7 +109,7 @@ export function ganhosPorDia(pools: PoolInfo[], desde: number, estimadas: Map<st
         dia.desde = dia.desde === null ? doDia[0].em : Math.min(dia.desde, doDia[0].em);
       }
       const taxas = ult.taxas - base.taxas, gas = ult.gas - base.gas, total = ult.resultado - base.resultado;
-      const g: GanhoPool = { chave: p.chave, par: p.par, url: p.url, taxas, gas, total, moedas: total - taxas + gas, nova, estimado };
+      const g: GanhoPool = { chave: p.chave, par: p.par, url: p.url, taxas, gas, total, moedas: total - taxas + gas, sacado: 0, nova, estimado, encerrada: p.encerrada };
       dia.pools.push(g);
       dia.taxas += g.taxas;
       dia.gas += g.gas;
@@ -130,5 +127,5 @@ export function ganhosPorDia(pools: PoolInfo[], desde: number, estimadas: Map<st
 
 /** Monta a lista de pools para `ganhosPorDia` a partir das posições (sem as ocultas). */
 export function poolsParaGanhos(posicoes: Posicao[]): PoolInfo[] {
-  return posicoes.filter((p) => !p.oculta).map((p) => ({ chave: p.chave, par: p.par.join("/"), url: `/pools/${p.rede}/${p.protocolo}/${p.id}`, montadaEm: p.montadaEm }));
+  return posicoes.filter((p) => !p.oculta).map((p) => ({ chave: p.chave, par: p.par.join("/"), url: `/pools/${p.rede}/${p.protocolo}/${p.id}`, montadaEm: p.montadaEm, encerrada: p.status === "fechada" }));
 }

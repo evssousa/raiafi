@@ -1,7 +1,7 @@
 // Funções de alto nível sobre o Revert: buscam, guardam no cache local e devolvem números prontos para a tela.
 import { registrarLeitura } from "../avisos.server";
 import { lerAjustes } from "../config.server";
-import { comCache } from "../db.server";
+import { banco, comCache } from "../db.server";
 import { registrarFotos } from "../ganhos.server";
 import { DEX_COM_HISTORICO, DEXS, fee, type Rede } from "../redes";
 import { chamar } from "./cliente.server";
@@ -104,8 +104,33 @@ export function montarPosicao(d: PosicaoDetalhe) {
     autoCompound: d.autocompounding,
     temHistorico: DEX_COM_HISTORICO.has(d.protocol),
     inverter,
+    /** preço em dólar de token0 e token1 agora (vem também nas posições encerradas) */
+    precos: { p0, p1 },
     fluxos: d.cash_flows,
   };
+}
+
+/**
+ * Posições que o RaiaFi já mediu (têm foto) e sumiram da lista do Revert: foram encerradas.
+ * O `get_positions` só lista as abertas; sem isto, ao fechar uma pool as taxas que ela gerou no dia
+ * sumiam da conta (conferido em 2026-12-12 ao fechar e reabrir duas pools).
+ * Só entram as que ainda pertencem a esta carteira.
+ */
+async function encerradas(endereco: string, redes: Rede[], abertas: Set<string>) {
+  const chaves = (banco().prepare("SELECT DISTINCT chave FROM fotos").all() as { chave: string }[])
+    .map((r) => r.chave)
+    .filter((c) => !abertas.has(c) && (redes as string[]).includes(c.split(":")[0]));
+  const lidas = await Promise.allSettled(
+    chaves.map((c) => {
+      const [rede, protocolo, id] = c.split(":");
+      return comCache(`det:f:${c}`, 6 * 3600, () => chamar<{ success: boolean; data: PosicaoDetalhe }>("get_position_details", { network: rede, protocol: protocolo, position_id: id }).then((r) => r.data));
+    }),
+  );
+  const eu = endereco.toLowerCase();
+  return lidas
+    .filter((l): l is PromiseFulfilledResult<{ dados: PosicaoDetalhe; em: number; velho: boolean }> => l.status === "fulfilled")
+    .map((l) => l.value.dados)
+    .filter((d) => [d.owner, d.real_owner, d.og_owner].some((o) => typeof o === "string" && o.toLowerCase() === eu));
 }
 
 /** Busca o detalhe de cada posição (a lista não traz preço nem taxas por moeda). */
@@ -123,6 +148,15 @@ export async function posicoesMontadas(endereco: string, redes: Rede[], ocultas:
     }
     else falhas.push(`#${itens[i].p.nft_id} (${itens[i].rede})`);
   });
+  try {
+    for (const d of await encerradas(endereco, redes, new Set(posicoes.map((p) => p.chave)))) {
+      const p = montarPosicao(d);
+      p.oculta = ocultas.has(p.chave);
+      posicoes.push(p);
+    }
+  } catch (e) {
+    console.error("RaiaFi: não deu para buscar as posições encerradas", e);
+  }
   const velho = listas.some((l) => l.velho);
   const em = Math.min(...listas.map((l) => l.em));
   // avisos e amostras de tempo na faixa só com leitura de verdade (não com a cópia velha do cache)

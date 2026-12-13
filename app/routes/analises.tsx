@@ -5,37 +5,74 @@ import { BarrasDia, type Ponto } from "~/components/BarrasDia";
 import { Dica } from "~/components/Dica";
 import { lerAjustes, listarCarteiras, listarOcultas } from "~/lib/config.server";
 import { classe, sinal, usd } from "~/lib/formato";
-import { ganhosComEstimativa, inicioDoMes } from "~/lib/ganhos-mes.server";
-import { inicioDoDia } from "~/lib/ganhos.server";
+import { aSacarAgora, ganhosComEstimativa, inicioDoMes } from "~/lib/ganhos-mes.server";
+import { diaSeguinte, inicioDoDia, type GanhoDia } from "~/lib/ganhos.server";
+import { chaveDiaEm, horaEm, inicioDaSemanaEm, inicioDoMesEm } from "~/lib/fuso";
 import { posicoesMontadas } from "~/lib/revert/dados.server";
 
 export const meta = () => [{ title: "Ganhos por dia · RaiaFi" }];
 
 const DIA = 24 * 3600 * 1000;
 
-export async function loader() {
+const VER = ["dia", "semana", "mes"] as const;
+type Ver = (typeof VER)[number];
+
+type Grupo = { chave: string; rotulo: string; inicio: number; taxas: number; sacado: number; moedas: number; gas: number; total: number; n: number; estimado: boolean };
+
+/** Soma os dias por semana (segunda a domingo) ou por mês, no fuso de Ajustes. */
+function agrupar(dias: GanhoDia[], ver: Exclude<Ver, "dia">, fuso: string): Grupo[] {
+  const m = new Map<number, Grupo>();
+  for (const d of dias) {
+    const inicio = ver === "semana" ? inicioDaSemanaEm(d.inicio, fuso) : inicioDoMesEm(d.inicio, fuso);
+    let g = m.get(inicio);
+    if (!g) {
+      const rotulo = ver === "semana"
+        ? `Semana de ${chaveDiaEm(inicio, fuso).slice(8, 10)}/${chaveDiaEm(inicio, fuso).slice(5, 7)}`
+        : new Date(inicio).toLocaleDateString("pt-BR", { month: "long", year: "numeric", timeZone: fuso });
+      g = { chave: String(inicio), rotulo, inicio, taxas: 0, sacado: 0, moedas: 0, gas: 0, total: 0, n: 0, estimado: false };
+      m.set(inicio, g);
+    }
+    g.taxas += d.taxas; g.sacado += d.sacado; g.moedas += d.moedas; g.gas += d.gas; g.total += d.total; g.n++;
+    g.estimado ||= d.estimado;
+  }
+  return [...m.values()].sort((a, b) => b.inicio - a.inicio);
+}
+
+export async function loader({ request }: Route.LoaderArgs) {
   const ajustes = lerAjustes();
+  const fuso = ajustes.fuso;
+  const sp = new URL(request.url).searchParams;
+  const ver: Ver = (VER as readonly string[]).includes(sp.get("ver") ?? "") ? (sp.get("ver") as Ver) : "dia";
   const carteiras = listarCarteiras();
   const lidas = await Promise.all(carteiras.map((c) => posicoesMontadas(c.endereco, ajustes.redes, listarOcultas())));
-  const hoje = inicioDoDia(Date.now());
+  const posicoes = lidas.flatMap((l) => l.posicoes);
+  const agora = Date.now();
+  const hoje = inicioDoDia(agora);
+  const ontem = inicioDoDia(hoje - 12 * 3600 * 1000);
+  const semana = inicioDaSemanaEm(agora, fuso);
   const mes = inicioDoMes();
-  // série desde o dia 1 do mês (ou 7 dias atrás, se o mês começou há menos de 7 dias)
-  const desde = Math.min(mes, hoje - 6 * DIA);
-  const dias = await ganhosComEstimativa(lidas.flatMap((l) => l.posicoes), desde);
+  // desde a primeira pool montada (até 1 ano), para dar semanas e meses completos
+  const primeira = Math.min(...posicoes.filter((p) => !p.oculta && p.montadaEm).map((p) => p.montadaEm * 1000), mes);
+  const desde = inicioDoDia(Math.max(primeira, agora - 365 * DIA, 0));
+  const dias = await ganhosComEstimativa(posicoes, Math.min(desde, mes, hoje - 6 * DIA));
   // todos os dias do mês até hoje, com ou sem pools, para os gráficos
   const calendario: string[] = [];
-  for (let t = mes; t <= hoje; t = inicioDoDia(t + DIA + 3600 * 1000)) {
-    const x = new Date(t);
-    calendario.push(`${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, "0")}-${String(x.getDate()).padStart(2, "0")}`);
-  }
-  return { semCarteira: carteiras.length === 0, dias, hoje, mes, calendario, velho: lidas.some((l) => l.velho), nomeMes: new Date(mes).toLocaleDateString("pt-BR", { month: "long" }) };
+  for (let t = mes; t <= hoje; t = diaSeguinte(t)) calendario.push(chaveDiaEm(t, fuso));
+  return {
+    semCarteira: carteiras.length === 0,
+    dias, hoje, ontem, semana, mes, calendario, fuso, ver,
+    grupos: ver === "dia" ? null : agrupar(dias, ver, fuso),
+    aSacar: aSacarAgora(posicoes),
+    encerradas: posicoes.filter((p) => !p.oculta && p.status === "fechada").length,
+    velho: lidas.some((l) => l.velho),
+    nomeMes: new Date(mes).toLocaleDateString("pt-BR", { month: "long", timeZone: fuso }),
+  };
 }
 
 type Dados = Route.ComponentProps["loaderData"];
 type Campo = "taxas" | "moedas" | "total";
 
 const dm = (dia: string) => `${dia.slice(8, 10)}/${dia.slice(5, 7)}`;
-const hora = (t: number) => new Date(t).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
 
 function periodos(d: Dados) {
   const soma = (filtro: (inicio: number) => boolean) => {
@@ -45,14 +82,16 @@ function periodos(d: Dados) {
       moedas: ds.reduce((a, x) => a + x.moedas, 0),
       gas: ds.reduce((a, x) => a + x.gas, 0),
       total: ds.reduce((a, x) => a + x.total, 0),
+      sacado: ds.reduce((a, x) => a + x.sacado, 0),
       n: ds.length,
       estimado: ds.some((x) => x.estimado),
     };
   };
   return {
     hoje: soma((i) => i === d.hoje),
-    ontem: soma((i) => i === d.hoje - DIA || (i < d.hoje && i > d.hoje - DIA - 7200 * 1000)),
-    semana: soma((i) => i > d.hoje - 7 * DIA),
+    ontem: soma((i) => i === d.ontem),
+    semana: soma((i) => i >= d.semana),
+    ult7: soma((i) => i > d.hoje - 7 * DIA + 3 * 3600 * 1000),
     mes: soma((i) => i >= d.mes),
   };
 }
@@ -74,7 +113,8 @@ function Bloco({ d, campo, titulo, dica, children }: { d: Dados; campo: Campo; t
   const linhas: [string, { [k in Campo]: number } & { n: number; estimado: boolean }][] = [
     ["Hoje", p.hoje],
     ["Ontem", p.ontem],
-    ["Últimos 7 dias", p.semana],
+    ["Esta semana (desde segunda)", p.semana],
+    ["Últimos 7 dias", p.ult7],
   ];
   return (
     <div className={`c bloco b-${campo}`}>
@@ -88,6 +128,12 @@ function Bloco({ d, campo, titulo, dica, children }: { d: Dados; campo: Campo; t
         {campo === "taxas" && comDados.length > 0 && (
           <div><span>Média por dia</span><b className="up">{sinal(p.mes.taxas / comDados.length)}</b></div>
         )}
+        {campo === "taxas" && (
+          <>
+            <div><span>Já sacado em {d.nomeMes}<Dica texto="Taxas que você coletou para a carteira neste mês, pelo preço de hoje das moedas." /></span><b className="m">{usd(p.mes.sacado)}</b></div>
+            <div><span>Falta sacar (agora)<Dica t="aColetar" /></span><b className="m">{usd(d.aSacar)}</b></div>
+          </>
+        )}
       </div>
       {children}
       <BarrasDia pontos={pontos} cor={COR[campo]} rotulo={titulo} />
@@ -97,6 +143,13 @@ function Bloco({ d, campo, titulo, dica, children }: { d: Dados; campo: Campo; t
 
 export default function Analises({ loaderData: d }: Route.ComponentProps) {
   const [sp] = useSearchParams();
+  const hora = (t: number) => horaEm(t, d.fuso);
+  const ir = (ver: string) => {
+    const n = new URLSearchParams(sp);
+    if (ver === "dia") n.delete("ver");
+    else n.set("ver", ver);
+    return `?${n}`;
+  };
   const escolhido = d.dias.find((x) => x.dia === sp.get("dia")) ?? d.dias[0];
   const p = periodos(d);
   const doMes = d.dias.filter((x) => x.inicio >= d.mes);
@@ -130,15 +183,46 @@ export default function Analises({ loaderData: d }: Route.ComponentProps) {
       <div className="note" style={{ margin: "16px 0 0" }}>
         O Revert só informa o total acumulado de cada pool. A partir da primeira vez que o RaiaFi é aberto, ele <b>mede</b> a cada leitura. Os dias anteriores são <b>estimados</b> (barra mais clara):
         o valor das moedas vem do preço de hora em hora da pool, as taxas são repartidas pelas horas em que o preço estava na faixa, e o gás é exato.
-        Pools já encerradas não entram, porque o Revert não lista posições fechadas.
+        Pools encerradas continuam na conta{d.encerradas > 0 ? ` (${d.encerradas} agora)` : ""}: o que elas geraram até fechar fica no dia em que fecharam. O dia vai da meia-noite à meia-noite no fuso de <Link to="/ajustes" className="up">Ajustes</Link>.
       </div>
 
-      {escolhido && (
+      <div className="filters" style={{ margin: "16px 0 12px" }}>
+        <div className="seg">
+          {([["dia", "Por dia"], ["semana", "Por semana"], ["mes", "Por mês"]] as const).map(([v, nome]) => (
+            <Link key={v} to={ir(v)} preventScrollReset className={`segl ${d.ver === v ? "on" : ""}`}>{nome}</Link>
+          ))}
+        </div>
+      </div>
+
+      {d.grupos && (
+        <div className="c tw" style={{ marginBottom: 14 }}>
+          <table className="dense">
+            <thead>
+              <tr><th>{d.ver === "semana" ? "Semana" : "Mês"}</th><th>Taxas geradas</th><th>Sacado<Dica texto="Taxas que você coletou para a carteira no período, pelo preço de hoje. Podem ser de taxas geradas antes." /></th><th>Moedas</th><th>Gás<Dica t="gas" /></th><th>Resultado</th></tr>
+            </thead>
+            <tbody>
+              {d.grupos.map((g) => (
+                <tr key={g.chave}>
+                  <td>{g.rotulo} <small className="dim">({g.n} {g.n === 1 ? "dia" : "dias"})</small>{g.estimado && <small className="tag est">parte estimada</small>}</td>
+                  <td className="m up">{sinal(g.taxas)}</td>
+                  <td className="m">{g.sacado > 0 ? usd(g.sacado) : "—"}</td>
+                  <td className={`m ${classe(g.moedas)}`}>{sinal(g.moedas)}</td>
+                  <td className="m dim">{g.gas > 0 ? sinal(-g.gas) : "—"}</td>
+                  <td className={`m ${classe(g.total)}`}><b>{sinal(g.total)}</b></td>
+                </tr>
+              ))}
+              {d.grupos.length === 0 && <tr><td colSpan={6} className="dim">Sem ganhos medidos ainda.</td></tr>}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      {escolhido && !d.grupos && (
         <div className="main-side">
           <div className="c tw">
             <table className="dense">
               <thead>
-                <tr><th>Dia</th><th>Taxas</th><th>Moedas</th><th>Gás<Dica t="gas" /></th><th>Resultado</th></tr>
+                <tr><th>Dia</th><th>Taxas geradas</th><th>Sacado<Dica texto="Taxas que você coletou para a carteira no dia, pelo preço de hoje. Podem ser de taxas geradas em dias anteriores." /></th><th>Moedas</th><th>Gás<Dica t="gas" /></th><th>Resultado</th></tr>
               </thead>
               <tbody>
                 {d.dias.map((x) => (
@@ -150,6 +234,7 @@ export default function Analises({ loaderData: d }: Route.ComponentProps) {
                       {x.diasJuntos > 1 && <small className="dim"> ({x.diasJuntos} dias juntos)</small>}
                     </td>
                     <td className="m up">{sinal(x.taxas)}</td>
+                    <td className="m">{x.sacado > 0 ? usd(x.sacado) : "—"}</td>
                     <td className={`m ${classe(x.moedas)}`}>{sinal(x.moedas)}</td>
                     <td className="m dim">{x.gas > 0 ? sinal(-x.gas) : "—"}</td>
                     <td className={`m ${classe(x.total)}`}><b>{sinal(x.total)}</b></td>
@@ -159,6 +244,7 @@ export default function Analises({ loaderData: d }: Route.ComponentProps) {
                   <tr className="soma">
                     <td>Total de {d.nomeMes}</td>
                     <td className="m up">{sinal(p.mes.taxas)}</td>
+                    <td className="m">{usd(p.mes.sacado)}</td>
                     <td className={`m ${classe(p.mes.moedas)}`}>{sinal(p.mes.moedas)}</td>
                     <td className="m dim">{sinal(-p.mes.gas)}</td>
                     <td className={`m ${classe(p.mes.total)}`}><b>{sinal(p.mes.total)}</b></td>
@@ -174,10 +260,11 @@ export default function Analises({ loaderData: d }: Route.ComponentProps) {
                 <li key={g.chave} style={{ gridTemplateColumns: "1fr auto" }}>
                   <Link to={g.url}>
                     <b>{g.par}</b>
+                    {g.encerrada && <small className="dim"> · encerrada</small>}
                     {g.nova && <small className="dim"> montada no dia</small>}
                     {g.estimado && <small className="dim"> · estimado</small>}
                     <br />
-                    <small className="dim">taxas <span className="up">{sinal(g.taxas)}</span> · moedas <span className={classe(g.moedas)}>{sinal(g.moedas)}</span>{g.gas > 0 && ` · gás ${usd(-g.gas)}`}</small>
+                    <small className="dim">taxas <span className="up">{sinal(g.taxas)}</span>{g.sacado > 0 && <> (sacado {usd(g.sacado)})</>} · moedas <span className={classe(g.moedas)}>{sinal(g.moedas)}</span>{g.gas > 0 && ` · gás ${usd(-g.gas)}`}</small>
                   </Link>
                   <b className={`m ${classe(g.total)}`}>{sinal(g.total)}</b>
                 </li>

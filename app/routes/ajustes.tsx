@@ -1,5 +1,6 @@
 import { Form, useActionData, useNavigation } from "react-router";
 import type { Route } from "./+types/ajustes";
+import { FUSOS } from "~/lib/fuso";
 import { Limites } from "~/components/Limites";
 import { RedeP, Tk } from "~/components/Tokens";
 import { adicionarCarteira, ajustesDoFormulario, ENDERECO, lerAjustes, listarCarteiras, listarOcultas, removerCarteira, salvarAjustes } from "~/lib/config.server";
@@ -102,6 +103,13 @@ export default function Ajustes({ loaderData }: Route.ComponentProps) {
             ))}
           </div>
           <label className="field"><input name="moedas" defaultValue={ajustes.moedas.join(", ")} aria-label="Moedas aceitas" /></label>
+          <h3 style={{ margin: "18px 0 6px" }}>Fuso horário</h3>
+          <p className="dim" style={{ fontSize: 12.5, margin: "0 0 10px" }}>Define onde o dia começa e termina em Ganhos por dia e nas taxas de hoje do Painel.</p>
+          <label className="field">
+            <select name="fuso" defaultValue={ajustes.fuso} aria-label="Fuso horário">
+              {FUSOS.map(([v, nome]) => <option key={v} value={v}>{nome}</option>)}
+            </select>
+          </label>
           <div style={{ marginTop: 18 }}>
             <button className="b" disabled={ocupado}>Salvar ajustes</button>
           </div>

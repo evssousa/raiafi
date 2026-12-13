@@ -4,6 +4,7 @@ import { tempoNaFaixa } from "~/lib/avisos.server";
 import { lerAjustes, listarCarteiras, listarOcultas } from "~/lib/config.server";
 import { montarCsv, num, txt } from "~/lib/csv";
 import { ganhosComEstimativa } from "~/lib/ganhos-mes.server";
+import { horaEm } from "~/lib/fuso";
 import { REDES } from "~/lib/redes";
 import { eventos, posicoesMontadas, velas } from "~/lib/revert/dados.server";
 import { conferirHost } from "~/lib/seguranca.server";
@@ -26,10 +27,10 @@ export async function loader({ request }: Route.LoaderArgs) {
   if (o === "dias") {
     const dias = await ganhosComEstimativa(lidas.flatMap((l) => l.posicoes), Date.now() - 365 * 24 * 3600 * 1000);
     csv = montarCsv(
-      ["Dia", "Pool", "Taxas (US$)", "Moedas (US$)", "Gás (US$)", "Total (US$)", "Observação"],
+      ["Dia", "Pool", "Taxas geradas (US$)", "Taxas sacadas (US$)", "Moedas (US$)", "Gás (US$)", "Total (US$)", "Observação"],
       dias.flatMap((d) => [
-        [txt(d.dia), txt("TOTAL DO DIA"), num(d.taxas), num(d.moedas), num(d.gas), num(d.total), txt([d.estimado ? "estimado" : "", d.desde ? `medido desde ${new Date(d.desde).toLocaleTimeString("pt-BR")}` : "", d.diasJuntos > 1 ? `${d.diasJuntos} dias juntos` : ""].filter(Boolean).join("; "))],
-        ...d.pools.map((p) => [txt(d.dia), txt(p.par), num(p.taxas), num(p.moedas), num(p.gas), num(p.total), txt([p.nova ? "montada no dia" : "", p.estimado ? "estimado" : ""].filter(Boolean).join("; "))]),
+        [txt(d.dia), txt("TOTAL DO DIA"), num(d.taxas), num(d.sacado), num(d.moedas), num(d.gas), num(d.total), txt([d.estimado ? "estimado" : "", d.desde ? `medido desde ${horaEm(d.desde, ajustes.fuso)}` : "", d.diasJuntos > 1 ? `${d.diasJuntos} dias juntos` : ""].filter(Boolean).join("; "))],
+        ...d.pools.map((p) => [txt(d.dia), txt(p.par), num(p.taxas), num(p.sacado), num(p.moedas), num(p.gas), num(p.total), txt([p.encerrada ? "encerrada" : "", p.nova ? "montada no dia" : "", p.estimado ? "estimado" : ""].filter(Boolean).join("; "))]),
       ]),
     );
   } else if (o === "pools") {

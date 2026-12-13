@@ -1,5 +1,6 @@
 // Ajustes do dono e carteiras observadas (só endereço público; nunca chave).
 import { banco } from "./db.server";
+import { FUSO_PADRAO, FUSOS } from "./fuso";
 import { REDES, type Rede } from "./redes";
 
 export type Ajustes = {
@@ -15,6 +16,8 @@ export type Ajustes = {
   idadeMinimaDias: number;
   /** Pools que valem menos que isto (US$) aparecem na sugestão de ocultar. 0 desliga. */
   ocultarAbaixo: number;
+  /** Fuso em que o dia começa e termina (Ganhos por dia). */
+  fuso: string;
 };
 
 export const AJUSTES_PADRAO: Ajustes = {
@@ -29,6 +32,7 @@ export const AJUSTES_PADRAO: Ajustes = {
   liqMinima: 500000,
   idadeMinimaDias: 30,
   ocultarAbaixo: 1,
+  fuso: FUSO_PADRAO,
 };
 
 export function lerAjustes(): Ajustes {
@@ -41,7 +45,15 @@ export function lerAjustes(): Ajustes {
   }
 }
 
+let fusoGuardado: { f: string; em: number } | null = null;
+/** Fuso dos Ajustes (lido do banco no máximo a cada 2 s: as contas de dia chamam isto muitas vezes). */
+export function fusoAtual() {
+  if (!fusoGuardado || Date.now() - fusoGuardado.em > 2000) fusoGuardado = { f: lerAjustes().fuso, em: Date.now() };
+  return fusoGuardado.f;
+}
+
 export function salvarAjustes(a: Ajustes) {
+  fusoGuardado = null;
   banco().prepare("INSERT INTO ajustes (chave, valor) VALUES ('ajustes', ?) ON CONFLICT(chave) DO UPDATE SET valor = excluded.valor").run(JSON.stringify(a));
 }
 
@@ -73,7 +85,9 @@ export function ajustesDoFormulario(f: FormData): { ok: true; ajustes: Ajustes }
     .map((s) => s.trim().toUpperCase())
     .filter((s) => /^[A-Z0-9.]{1,12}$/.test(s));
   if (!moedas.length) return { ok: false, erro: "A lista de moedas aceitas está vazia." };
-  return { ok: true, ajustes: { ...(campos as unknown as Omit<Ajustes, "redes" | "moedas">), redes, moedas: [...new Set(moedas)] } };
+  const fusoPedido = String(f.get("fuso") ?? FUSO_PADRAO);
+  const fuso = FUSOS.some(([v]) => v === fusoPedido) ? fusoPedido : FUSO_PADRAO;
+  return { ok: true, ajustes: { ...(campos as unknown as Omit<Ajustes, "redes" | "moedas" | "fuso">), redes, moedas: [...new Set(moedas)], fuso } };
 }
 
 const NOMES_CAMPO: Record<string, string> = {

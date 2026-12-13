@@ -9,7 +9,9 @@
 // - gás: exato, pelas transações.
 // Sem velas (PancakeSwap) ou com aportes/retiradas no meio: o acumulado entra todo no dia da primeira
 // medição, marcado como "dias juntos".
-import { ganhosPorDia, inicioDoDia, primeirasFotos, poolsParaGanhos, type FotoEstimada } from "./ganhos.server";
+import { fusoAtual } from "./config.server";
+import { inicioDoMesEm } from "./fuso";
+import { diaSeguinte, ganhosPorDia, inicioDoDia, primeirasFotos, poolsParaGanhos, type FotoEstimada } from "./ganhos.server";
 import { n, velas, type Posicao } from "./revert/dados.server";
 
 const DIA = 24 * 3600 * 1000;
@@ -17,34 +19,39 @@ const HORA = 3600 * 1000;
 
 type Vela = { t: number; c: number; vol: number };
 
-function estimar(p: Posicao, ancora: { em: number; taxas: number; resultado: number; gas: number }, vs: Vela[] | null): FotoEstimada[] {
+function estimar(p: Posicao, ancora: { em: number; taxas: number; resultado: number; gas: number; valor?: number }, vs: Vela[] | null): FotoEstimada[] {
   const m = p.montadaEm * 1000;
   const zero: FotoEstimada = { em: m - 1, taxas: 0, resultado: 0, gas: 0, estimada: true };
   if (ancora.em <= m) return [];
-  const mudouLiquidez = p.fluxos.some((c) => (c.type === "deposits" || c.type === "withdrawals") && c.timestamp * 1000 > m + 5 * 60 * 1000);
+  // só importa o que mudou entre a montagem e a âncora (retirada depois, como ao encerrar, não atrapalha)
+  const mudouLiquidez = p.fluxos.some((c) => (c.type === "deposits" || c.type === "withdrawals") && c.timestamp * 1000 > m + 5 * 60 * 1000 && c.timestamp * 1000 <= ancora.em);
   if (mudouLiquidez || !vs?.length || vs[0].t * 1000 > m + HORA || !(p.min > 0) || !(p.max > p.min)) return [zero];
 
   // base = moeda da frente (ex.: BTW), cotação = a de trás (ex.: USDT); preço P = cotação por base
   const [B, Q] = p.inverter ? [p.tokens.t1, p.tokens.t0] : [p.tokens.t0, p.tokens.t1];
-  const usdCot = Q.qtd > 0 ? Q.usd / Q.qtd : B.qtd > 0 && p.agora > 0 ? B.usd / B.qtd / p.agora : 1;
+  const usdCot = (p.inverter ? p.precos.p0 : p.precos.p1) || (Q.qtd > 0 ? Q.usd / Q.qtd : 1);
   const a = Math.sqrt(p.min), b = Math.sqrt(p.max);
   const clamp = (x: number) => Math.min(p.max, Math.max(p.min, x));
   const sAgora = Math.sqrt(clamp(p.agora));
-  const L =
-    p.agora <= p.min ? B.qtd / (1 / a - 1 / b)
-    : p.agora >= p.max ? Q.qtd / (b - a)
-    : Q.qtd > 0 ? Q.qtd / (sAgora - a)
-    : B.qtd / (1 / sAgora - 1 / b);
-  if (!Number.isFinite(L) || L <= 0) return [zero];
-  const valor = (P: number) => {
-    const s = Math.sqrt(clamp(P));
-    return (L * (1 / s - 1 / b) * P + L * (s - a)) * usdCot;
-  };
   const precoEm = (t: number) => {
     let c = vs[0].c;
     for (const v of vs) if (v.t * 1000 <= t) c = v.c;
     return c;
   };
+  const unidade = (P: number) => {
+    const s = Math.sqrt(clamp(P));
+    return ((1 / s - 1 / b) * P + (s - a)) * usdCot;
+  };
+  // liquidez: pelo valor medido na âncora (serve até para pool já encerrada); sem foto, pelas quantidades de agora
+  const L =
+    ancora.valor && ancora.valor > 0 ? ancora.valor / unidade(precoEm(ancora.em))
+    : p.status === "fechada" ? NaN
+    : p.agora <= p.min ? B.qtd / (1 / a - 1 / b)
+    : p.agora >= p.max ? Q.qtd / (b - a)
+    : Q.qtd > 0 ? Q.qtd / (sAgora - a)
+    : B.qtd / (1 / sAgora - 1 / b);
+  if (!Number.isFinite(L) || L <= 0) return [zero];
+  const valor = (P: number) => L * unidade(P);
 
   // taxas: pesos por hora = volume × (preço na faixa)
   const horas = vs.filter((v) => v.t * 1000 >= m - HORA && v.t * 1000 < ancora.em);
@@ -65,7 +72,7 @@ function estimar(p: Posicao, ancora: { em: number; taxas: number; resultado: num
 
   const vAncora = valor(precoEm(ancora.em));
   const fotos: FotoEstimada[] = [zero];
-  for (let meiaNoite = inicioDoDia(m) + DIA; meiaNoite < ancora.em; meiaNoite = inicioDoDia(meiaNoite + DIA + HORA)) {
+  for (let meiaNoite = diaSeguinte(inicioDoDia(m)); meiaNoite < ancora.em; meiaNoite = diaSeguinte(meiaNoite)) {
     const t = meiaNoite - 1;
     const taxas = taxasAte(t), gas = gasAte(t);
     const resultado = ancora.resultado + (valor(precoEm(t)) - vAncora) + (taxas - ancora.taxas) - (gas - ancora.gas);
@@ -89,18 +96,34 @@ export async function ganhosComEstimativa(posicoes: Posicao[], desde: number) {
       if (agora - p.montadaEm * 1000 > 29 * DIA) return;
       let vs: Vela[] | null = null;
       try {
-        vs = p.status === "fechada" ? null : await velas(p, 720);
+        vs = await velas(p, 720);
       } catch {
         vs = null;
       }
       est.set(p.chave, estimar(p, ancora, vs));
     }),
   );
-  return ganhosPorDia(poolsParaGanhos(vis), desde, est);
+  const dias = ganhosPorDia(poolsParaGanhos(vis), desde, est);
+  // taxas sacadas em cada dia (coletas da carteira), valendo pelo preço de hoje das moedas
+  for (const p of vis) {
+    for (const c of p.fluxos) {
+      if (!COLETAS.has(c.type)) continue;
+      const em = c.timestamp * 1000;
+      const d = dias.find((x) => em >= x.inicio && em < diaSeguinte(x.inicio));
+      if (!d) continue;
+      const v = Math.abs(n(c.amount0)) * p.precos.p0 + Math.abs(n(c.amount1)) * p.precos.p1;
+      d.sacado += v;
+      const g = d.pools.find((x) => x.chave === p.chave);
+      if (g) g.sacado += v;
+    }
+  }
+  return dias;
 }
 
-/** Meia-noite do dia 1 deste mês. */
-export const inicioDoMes = () => {
-  const h = new Date();
-  return new Date(h.getFullYear(), h.getMonth(), 1).getTime();
-};
+const COLETAS = new Set(["claimed-fees", "collects", "fee-collects", "fees-collected"]);
+
+/** Taxas geradas que ainda estão nas pools, esperando o saque (agora). */
+export const aSacarAgora = (posicoes: Posicao[]) => posicoes.filter((p) => !p.oculta && p.status !== "fechada").reduce((a, p) => a + p.aguardando, 0);
+
+/** Meia-noite do dia 1 deste mês, no fuso de Ajustes. */
+export const inicioDoMes = (t = Date.now()) => inicioDoMesEm(t, fusoAtual());

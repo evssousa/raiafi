@@ -38,6 +38,8 @@ export type FluxoCaixa = {
 };
 
 export type PosicaoDetalhe = PosicaoLista & {
+  real_owner?: string;
+  og_owner?: string;
   pool_tick: number;
   pool_price: string;
   price_lower: string;
