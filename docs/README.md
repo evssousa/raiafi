@@ -67,7 +67,8 @@ Legenda: ✅ feito · 🔄 em andamento · ⏳ próximo · 💤 depois · ❓ es
   batem com o site do Revert (botão "Ver no Revert"). As pools pequenas já foram ocultadas. Para a fase 5 (MetaMask), criar uma **carteira separada** só para o RaiaFi.
 - Abrir **Descobrir** e ler as "Boas oportunidades agora": dizer se o veredito, o risco e o "se der errado"
   ficaram claros. Hoje (mercado caiu ~30% no mês) nenhuma pool sai como "Boa oportunidade": é o esperado.
-- Abrir o **Laboratório** (agora calculadora: valor + dias → taxas de cada pool) e dizer se ficou claro.
+- Abrir o **Descobrir** (lista curta; clique numa pool para ver gráfico e análise) e o **Laboratório**
+  (valor + dias → taxas de cada pool; dá para escolher moeda 1 e moeda 2) e dizer se ficou claro.
   Conferir também o novo nome **Ganho da pool** (era "contra só guardar") no Painel, Pools e na página da pool.
 - Conferir em **Ganhos por dia** que os números agora contam todas as pools do histórico (ocultas e
   encerradas também). Pools encerradas somem sozinhas de Painel e Pools e voltam se forem reabertas.

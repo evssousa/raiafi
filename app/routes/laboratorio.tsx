@@ -8,15 +8,17 @@ import { Atualizar } from "~/components/Atualizar";
 import { Dica } from "~/components/Dica";
 import { RedeP, Tks } from "~/components/Tokens";
 import { lerAjustes } from "~/lib/config.server";
+import { moedasDisponiveis } from "~/lib/laboratorio.server";
 import { fm } from "~/lib/formato";
 import { DIAS_MAX, FAIXAS, type Faixa } from "~/lib/laboratorio";
 import { REDES, type Rede } from "~/lib/redes";
 
 export const meta = () => [{ title: "Laboratório · RaiaFi" }];
 
-export function loader() {
+export async function loader() {
   const aj = lerAjustes();
-  return { limite: Math.round((aj.capitalMax * aj.porPoolPct) / 100) };
+  const moedas = await moedasDisponiveis(aj.redes).catch(() => [] as string[]);
+  return { limite: Math.round((aj.capitalMax * aj.porPoolPct) / 100), moedas };
 }
 
 const usd = (v: number, casas = 0) => `US$ ${Math.abs(v).toLocaleString("pt-BR", { minimumFractionDigits: casas, maximumFractionDigits: casas })}`;
@@ -54,7 +56,9 @@ export default function Laboratorio({ loaderData: d }: Route.ComponentProps) {
   }, [diasTxt]);
 
   const filtro = new URLSearchParams({ dias: String(dias), faixa });
-  for (const c of ["rede", "moedas"]) if (sp.get(c)) filtro.set(c, sp.get(c)!);
+  for (const c of ["rede", "moedas", "m1", "m2"]) if (sp.get(c)) filtro.set(c, sp.get(c)!);
+  const m1 = sp.get("m1") ?? "", m2 = sp.get("m2") ?? "";
+  const comPar = !!(m1 || m2);
   const chave = filtro.toString();
   useEffect(() => {
     f.load(`/laboratorio/teste?${chave}`);
@@ -105,16 +109,26 @@ export default function Laboratorio({ loaderData: d }: Route.ComponentProps) {
             <small className="dim">{FAIXAS[faixa][1]}</small>
           </div>
         </div>
+        <div className="calc-par">
+          <span className="calc-par-t">Par de moedas<Dica texto="Escolha uma ou as duas moedas para ver só as pools desse par, em todas as redes e taxas. Vazio: as melhores pools de todas." /></span>
+          {[["m1", m1, "Moeda 1"], ["m2", m2, "Moeda 2"]].map(([c, v, nome]) => (
+            <select key={c} value={v} onChange={(e) => muda(c, e.target.value || null)} aria-label={nome}>
+              <option value="">{nome}: qualquer</option>
+              {d.moedas.filter((m) => m !== (c === "m1" ? m2 : m1)).map((m) => <option key={m} value={m}>{m}</option>)}
+            </select>
+          ))}
+          {comPar && <button type="button" className="b g sm" onClick={() => { const n = new URLSearchParams(sp); n.delete("m1"); n.delete("m2"); setSp(n, { preventScrollReset: true, replace: true }); }}>Limpar par</button>}
+        </div>
         <div className="calc-filtros">
           <div className="seg">
             {([["", "Minhas redes"], ...(["bnb", "polygon", "robinhood"] as Rede[]).map((x) => [x, REDES[x].nome])] as [string, string][]).map(([v, nome]) => (
               <button key={v} type="button" className={(sp.get("rede") ?? "") === v ? "on" : ""} onClick={() => muda("rede", v || null)}>{nome}</button>
             ))}
           </div>
-          <div className="seg">
+          {!comPar && <div className="seg">
             <button type="button" className={sp.get("moedas") !== "todas" ? "on" : ""} onClick={() => muda("moedas", null)}>Só moedas da minha lista</button>
             <button type="button" className={sp.get("moedas") === "todas" ? "on" : ""} onClick={() => muda("moedas", "todas")}>Todas as moedas</button>
-          </div>
+          </div>}
         </div>
       </div>
 
@@ -127,14 +141,14 @@ export default function Laboratorio({ loaderData: d }: Route.ComponentProps) {
         <div className="note w" style={{ marginTop: 14 }}>{r.erro}</div>
       ) : r.lista.length === 0 ? (
         <div className="note" style={{ marginTop: 14 }}>
-          Nenhuma pool passou nos pisos de segurança (liquidez acima de US$ 100 mil e mais de 30 dias de vida){sp.get("moedas") === "todas" ? "" : " com moedas da sua lista"}.
-          {sp.get("moedas") !== "todas" && <> Tente <button type="button" className="up linkb" onClick={() => muda("moedas", "todas")}>todas as moedas</button>.</>}
+          {comPar ? <>Nenhuma pool {[m1, m2].filter(Boolean).join(" / ")} passou nos pisos de segurança (liquidez acima de US$ 100 mil e mais de 30 dias de vida) nas redes escolhidas. Pools menores que isso são arriscadas: compras e vendas grandes mexem muito no preço.</> : <>Nenhuma pool passou nos pisos de segurança (liquidez acima de US$ 100 mil e mais de 30 dias de vida){sp.get("moedas") === "todas" ? "" : " com moedas da sua lista"}.</>}
+          {!comPar && sp.get("moedas") !== "todas" && <> Tente <button type="button" className="up linkb" onClick={() => muda("moedas", "todas")}>todas as moedas</button>.</>}
         </div>
       ) : (
         <>
           {melhor && (
             <p className="calc-resumo">
-              Com <b>{usd(valor)}</b> por <b>{dias === 1 ? "1 dia" : `${dias} dias`}</b>, a pool que mais pagou foi <b>{melhor.pool.par.join(" / ")}</b>: <b className="up">{usdA(melhor.taxas * k)} em taxas</b>, cerca de {usdA((melhor.taxas * k) / melhor.dias)} por dia.
+              Com <b>{usd(valor)}</b> por <b>{dias === 1 ? "1 dia" : `${dias} dias`}</b>, a pool que mais pagou foi <b>{melhor.pool.par.join(" / ")}</b>{comPar && <> na {REDES[melhor.pool.rede as Rede]?.nome ?? melhor.pool.rede}, com taxa de {melhor.pool.fee}</>}: <b className="up">{usdA(melhor.taxas * k)} em taxas</b>, cerca de {usdA((melhor.taxas * k) / melhor.dias)} por dia.
             </p>
           )}
           <div className="calc-lista" role="table" aria-label="Taxas por pool">
@@ -150,7 +164,7 @@ export default function Laboratorio({ loaderData: d }: Route.ComponentProps) {
                 <span className="calc-pool" role="cell">
                   <Tks par={l.pool.par} />
                   <span>
-                    <b>{l.pool.par.join(" / ")}</b>
+                    <Link to={`/descobrir/${l.pool.rede}/${l.pool.protocolo}/${l.pool.endereco}`} className="calc-nome" title="Ver o gráfico e a análise dessa pool"><b>{l.pool.par.join(" / ")}</b></Link>
                     <small><RedeP r={l.pool.rede} curto /> {l.pool.dex} · taxa {l.pool.fee} · faixa ±{fm(l.largura, l.largura < 1 ? 1 : 0)}%</small>
                   </span>
                 </span>

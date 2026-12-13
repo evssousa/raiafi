@@ -50,14 +50,30 @@ async function calcular(q: PoolNota, dias: number, faixa: Faixa) {
   };
 }
 
+/** Moedas que aparecem nas pools disponíveis (para escolher o par), as da sua lista primeiro. */
+export async function moedasDisponiveis(redes: Rede[]) {
+  const aj = lerAjustes();
+  const { todas } = await poolsUniswap(redes, new Set(aj.moedas), aj.liqMinima, aj.idadeMinimaDias);
+  const sim = new Set<string>();
+  for (const q of todas) if (q.tvl >= Math.max(PISO_LIQ, aj.liqMinima) && q.idade >= Math.max(PISO_IDADE, aj.idadeMinimaDias)) for (const t of [q.token0, q.token1]) sim.add(t.toUpperCase());
+  const lista = new Set(aj.moedas.map((m) => m.toUpperCase()));
+  return [...sim].sort((a, b) => Number(lista.has(b)) - Number(lista.has(a)) || a.localeCompare(b));
+}
+
 export type LinhaCalc = NonNullable<Awaited<ReturnType<typeof calcular>>>;
 
-/** As pools disponíveis (Uniswap, redes de Ajustes, pisos de segurança) e as taxas de cada uma em `dias`. */
-export async function calculadora(redes: Rede[], todasMoedas: boolean, dias: number, faixa: Faixa) {
+/** As pools disponíveis (Uniswap, redes de Ajustes, pisos de segurança) e as taxas de cada uma em `dias`.
+ *  Com `par` (moeda 1 e/ou moeda 2), só as pools com essas moedas, em qualquer ordem, de qualquer lista. */
+export async function calculadora(redes: Rede[], todasMoedas: boolean, dias: number, faixa: Faixa, par: string[] = []) {
   const aj = lerAjustes();
   const { todas, falhas: falhasRedes } = await poolsUniswap(redes, new Set(aj.moedas), aj.liqMinima, aj.idadeMinimaDias);
   const candidatas = todas
-    .filter((q) => q.tvl >= Math.max(PISO_LIQ, aj.liqMinima) && q.idade >= Math.max(PISO_IDADE, aj.idadeMinimaDias) && (todasMoedas || q.aceitas))
+    .filter((q) => q.tvl >= Math.max(PISO_LIQ, aj.liqMinima) && q.idade >= Math.max(PISO_IDADE, aj.idadeMinimaDias))
+    .filter((q) => {
+      if (!par.length) return todasMoedas || q.aceitas;
+      const tem = [q.token0.toUpperCase(), q.token1.toUpperCase()];
+      return par.every((m) => tem.includes(m)) && (par.length < 2 || par[0] !== par[1]);
+    })
     .sort((a, b) => b.nota - a.nota)
     .slice(0, MAX_POOLS);
   // o cliente do Revert já limita as chamadas juntas e tenta de novo quando ele está lotado

@@ -12,7 +12,7 @@
 import { lerAjustes } from "./config.server";
 import { comCache } from "./db.server";
 import type { Rede } from "./redes";
-import { avaliar, descobrir, DEXS_DESCOBRIR, ESTAVEIS, historicoBruto, n, poolSa, type PoolNota } from "./revert/dados.server";
+import { avaliar, descobrir, DEXS_DESCOBRIR, ESTAVEIS, historicoBruto, n, poolSa, velas, type PoolNota } from "./revert/dados.server";
 import { chamar } from "./revert/cliente.server";
 
 const estavel = (s: string) => ESTAVEIS.has(s.toUpperCase());
@@ -119,7 +119,7 @@ const sinal = (v: number, casas = 0) => (Math.abs(v) < 0.5 * 10 ** -casas ? usd(
 export const PRAZOS = [7, 14, 30] as const;
 export type Prazo = (typeof PRAZOS)[number];
 
-async function analisar(q: PoolNota, prazo: Prazo) {
+export async function analisar(q: PoolNota, prazo: Prazo = 30) {
   const h = await historicoBruto(q.rede, q.protocolo, q.endereco, 720);
   const v = (h.dados.periods ?? []).filter((k) => typeof k.tick === "number");
   if (v.length < 24 * 10) return null; // menos de 10 dias de história: não dá para julgar
@@ -247,9 +247,27 @@ async function analisar(q: PoolNota, prazo: Prazo) {
   // a perda é proporcional ao valor: guardamos a fração e a tela multiplica pelo valor digitado
   const perdeFracao = 1 - valorDepois(1, mes.largura, -queda / 100);
 
+  // o motivo que mais pesou no veredito, para a lista curta de Descobrir
+  // (a causa de verdade do veredito; a frase longa do teste fica só na página da pool)
+  const curtos = motivos.filter((m) => !m.texto.startsWith("Teste no último mês"));
+  const principal: Motivo | undefined =
+    veredito === "Evite"
+      ? aindaCaindo
+        ? { tom: "down", texto: `O preço ainda está caindo: o teste do mês fechou em ${pct(r30, 1)} e a última semana também no vermelho.` }
+        : contra30 < -3
+          ? { tom: "down", texto: `As taxas não cobriram a perda com a mudança de preço: Ganho da pool de ${S(mes.contraGuardar)} no mês.` }
+          : tombo >= 50
+            ? { tom: "down", texto: `${quemCaiu} chegou a cair ${pct(tombo)} no último mês.` }
+            : mudouLiq <= -60
+              ? { tom: "down", texto: `A liquidez da pool caiu ${pct(-mudouLiq)} no mês: tem gente saindo.` }
+              : { tom: "down", texto: `Movimento irregular: só ${diasBons} de ${dias.length} dias pagaram taxa de verdade.` }
+      : veredito === "Cuidado"
+        ? curtos.find((m) => m.tom === "down") ?? curtos.find((m) => m.tom === "warn")
+        : { tom: "up", texto: `Pagou taxa quase todo dia e o teste do mês fechou em ${S(mes.resultado)}, ${pct(mes.naFaixa)} do tempo na faixa.` };
   return {
     q,
     base, cot,
+    principal,
     veredito, risco,
     larguraPct: mes.largura,
     mes: { ...mes, pct: r30 },
@@ -307,4 +325,25 @@ export async function oportunidades(pools: PoolNota[], prazo: Prazo = 30) {
   const pesoRisco = { Baixo: 0, Médio: 1, Alto: 2 };
   prontas.sort((a, b) => peso[a.veredito] - peso[b.veredito] || pesoRisco[a.risco] - pesoRisco[b.risco] || b.mes.resultado - a.mes.resultado);
   return { lista: prontas, falhas, analisadas: escolhidas.length };
+}
+
+/** Uma pool de Descobrir pelo endereço (das redes e DEXs que o RaiaFi acompanha), já com nota. */
+export async function poolDeDescobrir(rede: Rede, protocolo: string, endereco: string) {
+  const aj = lerAjustes();
+  const { todas } = await poolsUniswap([rede], new Set(aj.moedas), aj.liqMinima, aj.idadeMinimaDias);
+  return todas.find((q) => q.protocolo === protocolo && q.endereco.toLowerCase() === endereco.toLowerCase()) ?? null;
+}
+
+/** Velas de 1 h do último mês, com o preço da moeda que varia na moeda de cotação (como no par mostrado). */
+export async function graficoDaPool(q: PoolNota) {
+  const h = await historicoBruto(q.rede, q.protocolo, q.endereco, 720);
+  const v = h.dados.periods ?? [];
+  if (!v.length) return null;
+  const baseEh0 = !(estavel(q.token0) && !estavel(q.token1));
+  const ult = v[v.length - 1];
+  const pb = n(baseEh0 ? ult.token0_price_usd : ult.token1_price_usd), pc = n(baseEh0 ? ult.token1_price_usd : ult.token0_price_usd);
+  const agoraUsd = pc > 0 ? pb / pc : 0;
+  const g = (await velas({ rede: q.rede, protocolo: q.protocolo, pool: q.endereco, agora: agoraUsd, temHistorico: true }, 720)) ?? [];
+  if (!g.length) return null;
+  return { velas: g.map(({ t, o, c, h, l }) => ({ t, o, c, h, l })), agora: g[g.length - 1].c };
 }

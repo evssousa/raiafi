@@ -17,8 +17,10 @@ export async function loader({ request }: Route.LoaderArgs) {
   const dias = Number.isInteger(d) && d >= 1 && d <= DIAS_MAX ? d : 7;
   const f = sp.get("faixa") ?? "";
   const faixa: Faixa = ehFaixa(f) ? f : "auto";
+  // par de moedas: só letras e números, como os símbolos das moedas
+  const par = ["m1", "m2"].map((c) => (sp.get(c) ?? "").toUpperCase()).filter((m) => /^[A-Z0-9.₮-]{1,20}$/.test(m));
   try {
-    return { erro: null as string | null, dias, faixa, ...(await calculadora(redes, sp.get("moedas") === "todas", dias, faixa)) };
+    return { erro: null as string | null, dias, faixa, ...(await calculadora(redes, sp.get("moedas") === "todas", dias, faixa, par)) };
   } catch (e) {
     console.error("RaiaFi: Laboratório falhou", e);
     return { erro: "O Revert não respondeu. Tente de novo daqui a pouco.", dias, faixa, lista: [] as LinhaCalc[], falhas: [] as string[], falhasRedes: [] as string[], limite: 0 };

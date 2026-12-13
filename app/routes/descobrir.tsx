@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { Link, useFetcher, useSearchParams } from "react-router";
+import { Link, useFetcher, useNavigate, useSearchParams } from "react-router";
 import { Dica } from "~/components/Dica";
 import type { Route } from "./+types/descobrir";
 import type { loader as loaderOportunidades } from "./oportunidades";
@@ -7,6 +7,7 @@ import { Atualizar } from "~/components/Atualizar";
 import { RedeP, Tks } from "~/components/Tokens";
 import { lerAjustes } from "~/lib/config.server";
 import { fm, grande } from "~/lib/formato";
+import { emDinheiro, sinal, TOM_RISCO, TOM_VEREDITO, usd } from "~/lib/oportunidade-tela";
 import { poolsUniswap } from "~/lib/oportunidades.server";
 import { DEXS, ehRede, REDES, type Rede } from "~/lib/redes";
 
@@ -59,17 +60,6 @@ const rk = (r: string) => (r === "Conservadora" ? "up" : r === "Moderada" ? "war
 
 /* ---------------- boas oportunidades ---------------- */
 
-const usd = (v: number, casas = 0) => `US$ ${Math.abs(v).toLocaleString("pt-BR", { minimumFractionDigits: casas, maximumFractionDigits: casas })}`;
-const sinal = (v: number) => (Math.abs(v) < 0.5 ? usd(0) : `${v >= 0 ? "+" : "−"}${usd(v)}`);
-const TOM_VEREDITO = { "Boa oportunidade": "up", Cuidado: "warn", Evite: "down" } as const;
-const TOM_RISCO = { Baixo: "up", Médio: "warn", Alto: "down" } as const;
-const ICONE = { up: "✓", warn: "!", down: "✕" } as const;
-
-/** Troca os marcadores de dinheiro do servidor (valor para cada US$ 1.000) pelo valor digitado. */
-const emDinheiro = (texto: string, k: number) =>
-  texto.replace(/⟦([su])(-?[\d.]+)⟧/g, (_, tipo: string, v: string) => (tipo === "s" ? sinal(Number(v) * k) : usd(Number(v) * k)));
-
-
 function Oportunidades({ limite }: { limite: number }) {
   const [sp] = useSearchParams();
   const f = useFetcher<typeof loaderOportunidades>();
@@ -92,9 +82,7 @@ function Oportunidades({ limite }: { limite: number }) {
       <div className="opo-cab">
         <div>
           <h2>Boas oportunidades agora</h2>
-          <p>
-            O RaiaFi pega as pools Uniswap que mais pagaram na semana e testa cada uma no passado: como se você tivesse colocado o seu dinheiro há 30 dias, numa faixa em volta do preço daquele dia, e não mexesse mais. Assim dá para ver o que sobraria em dólar, contando taxas e a subida e descida das moedas.
-          </p>
+          <p>As pools Uniswap que mais pagaram na semana, testadas no último mês com {usd(valor)} (seu limite por pool). Clique numa pool para ver o gráfico e os detalhes.</p>
         </div>
         {d && !carregando && (
           <div className="opo-placar">
@@ -104,10 +92,6 @@ function Oportunidades({ limite }: { limite: number }) {
           </div>
         )}
       </div>
-
-      <p className="opo-base">
-        Números para <b>{usd(valor)}</b> (seu limite por pool em Ajustes) no <b>último mês</b>. Para calcular as taxas com outro valor ou outro prazo, use a calculadora do <Link to="/laboratorio" className="up">Laboratório</Link>.
-      </p>
 
       {carregando ? (
         <div className="opo-esp">
@@ -123,80 +107,26 @@ function Oportunidades({ limite }: { limite: number }) {
           {sp.get("moedas") !== "todas" && <> Tente <Link to={`?${new URLSearchParams({ ...Object.fromEntries(sp), moedas: "todas" })}`} preventScrollReset className="up">todas as moedas</Link>.</>}
         </div>
       ) : (
-        <div className="opo-lista">
+        <div className="opo-l" role="list">
+          <div className="opo-l-cab" aria-hidden="true">
+            <span>Pool</span><span>Veredito</span><span>Taxas no mês</span><span>Ganho da pool<Dica t="contraGuardar" /></span><span>Risco</span>
+          </div>
           {d.lista.map((o) => (
-            <article key={o.q.rede + o.q.endereco} className={`opo-card v-${TOM_VEREDITO[o.veredito]}`}>
-              <header>
-                <div className="opo-par">
-                  <Tks par={o.q.par} />
-                  <div>
-                    <b>{o.q.par.join(" / ")}</b>
-                    <div className="opo-meta"><RedeP r={o.q.rede} curto /><span>{o.q.dex} · taxa {o.q.fee}</span></div>
-                  </div>
-                </div>
-                <div className="opo-selos">
-                  <span className={`opo-veredito ${TOM_VEREDITO[o.veredito]}`}>{o.veredito}</span>
-                  <span className={`tag ${TOM_RISCO[o.risco]}`}>Risco {o.risco.toLowerCase()}</span>
-                </div>
-              </header>
-
-              {o.periodo ? (
-                <div className="opo-numeros">
-                  <div>
-                    <span className="lb">Em {o.periodo.dias} dias<Dica texto="Seu valor montado no começo do período, numa faixa em volta do preço daquele dia, sem mexer depois. Conta taxas e a variação das moedas. É o passado: ajuda a escolher, mas não garante o futuro." /></span>
-                    <b className={Math.abs(o.periodo.resultado * k) < 0.5 ? "dim" : o.periodo.resultado >= 0 ? "up" : "down"}>{usd(valor + o.periodo.resultado * k)}</b>
-                    <small>era {usd(valor)}: {sinal(o.periodo.resultado * k)} ({fm(o.periodo.resultado / 10, 1)}%)</small>
-                  </div>
-                  <div>
-                    <span className="lb">Taxas ganhas<Dica t="taxas" /></span>
-                    <b className="up">{sinal(o.periodo.taxas * k)}</b>
-                    <small>cerca de {usd((o.periodo.taxas * k) / Math.max(1, o.periodo.dias), (o.periodo.taxas * k) / Math.max(1, o.periodo.dias) < 10 ? 2 : 0)} por dia</small>
-                  </div>
-                  <div>
-                    <span className="lb">Subida e descida das moedas</span>
-                    <b className={Math.abs(o.periodo.moedas * k) < 0.5 ? "dim" : o.periodo.moedas >= 0 ? "up" : "down"}>{sinal(o.periodo.moedas * k)}</b>
-                    <small>já com a perda por estar na pool</small>
-                  </div>
-                  <div>
-                    <span className="lb">Faixa sugerida<Dica t="faixa" /></span>
-                    <b>±{fm(o.larguraPct, o.larguraPct < 1 ? 1 : 0)}%</b>
-                    <small className={o.periodo.naFaixa >= 60 ? "" : "warn"}>na faixa {fm(o.periodo.naFaixa, 0)}% do tempo</small>
-                  </div>
-                </div>
-              ) : (
-                <div className="note w" style={{ margin: "14px 0" }}>O Revert não conseguiu testar esta pool em {dias} dias. O veredito abaixo vale pelo teste do último mês.</div>
-              )}
-
-              <ul className="opo-motivos">
-                {o.motivos.map((m, i) => (
-                  <li key={i} className={`m-${m.tom}`}><i aria-hidden="true">{ICONE[m.tom]}</i><span>{emDinheiro(m.texto, k)}</span></li>
-                ))}
-              </ul>
-
-              <footer>
-                <div className="opo-quanto">
-                  <div>
-                    <span className="lb">Quanto colocar</span>
-                    <p>
-                      O RaiaFi sugere até <b>{usd(o.sugerido)}</b> nesta pool{o.risco === "Alto" ? <>: metade do seu limite por pool ({usd(o.limite)}), porque o risco é alto</> : <>, o seu limite por pool</>}.
-                    </p>
-                  </div>
-                  <div>
-                    <span className="lb">Se der errado</span>
-                    {o.piorCaso.moeda === "o par" ? (
-                      <p>
-                        O risco aqui é um dos dólares digitais perder o valor de US$ 1. Se um deles valer {fm(o.piorCaso.queda, 0)}% menos, os {usd(valor)} virariam cerca de <b className="down">{usd(valor * (1 - o.piorCaso.perdeFracao))}</b>: perda de {usd(valor * o.piorCaso.perdeFracao)}.
-                      </p>
-                    ) : (
-                    <p>
-                      Se {o.piorCaso.moeda} cair {fm(o.piorCaso.queda, 0)}%{o.piorCaso.queda === o.tombo ? " (o pior tombo do último mês)" : " (o quanto ela costuma oscilar num mês)"}, os {usd(valor)} virariam cerca de <b className="down">{usd(valor * (1 - o.piorCaso.perdeFracao))}</b>, antes das taxas: perda de {usd(valor * o.piorCaso.perdeFracao)}.
-                    </p>
-                    )}
-                  </div>
-                </div>
-                <button type="button" className="b g sm" disabled title="Montar pela MetaMask chega na fase 5, depois de tudo que é só leitura.">Montar · chega na fase 5</button>
-              </footer>
-            </article>
+            <Link key={o.q.rede + o.q.endereco} to={`/descobrir/${o.q.rede}/${o.q.protocolo}/${o.q.endereco}`} className={`opo-l-linha v-${TOM_VEREDITO[o.veredito]}`} role="listitem">
+              <span className="opo-l-pool">
+                <Tks par={o.q.par} />
+                <span>
+                  <b>{o.q.par.join(" / ")}</b>
+                  <small><RedeP r={o.q.rede} curto /> {o.q.dex} · {o.q.fee}</small>
+                </span>
+              </span>
+              <span className="opo-l-ver"><span className={`opo-veredito ${TOM_VEREDITO[o.veredito]}`}>{o.veredito}</span></span>
+              <span className="m" data-r="Taxas no mês"><b className="up">{sinal(o.mes.taxas * k)}</b><small>{usd((o.mes.taxas * k) / 30, (o.mes.taxas * k) / 30 < 10 ? 2 : 0)} por dia</small></span>
+              <span className="m" data-r="Ganho da pool"><b className={o.mes.contraGuardar >= 0 ? "up" : "down"}>{sinal(o.mes.contraGuardar * k)}</b><small>na faixa {fm(o.mes.naFaixa, 0)}% do tempo</small></span>
+              <span data-r="Risco"><span className={`tag ${TOM_RISCO[o.risco]}`}>{o.risco}</span></span>
+              <span className="opo-l-motivo">{o.principal ? emDinheiro(o.principal.texto, k) : ""}</span>
+              <span className="opo-l-ir" aria-hidden="true">›</span>
+            </Link>
           ))}
         </div>
       )}
@@ -216,6 +146,7 @@ function Oportunidades({ limite }: { limite: number }) {
 }
 
 export default function Descobrir({ loaderData: d }: Route.ComponentProps) {
+  const ir = useNavigate();
   return (
     <>
       <div className="top">
@@ -233,19 +164,13 @@ export default function Descobrir({ loaderData: d }: Route.ComponentProps) {
 
       <Oportunidades limite={d.limite} />
 
-      <div className="c" style={{ marginTop: 22 }}>
-        <div className="score">
-          <div>
-            <h3 style={{ marginBottom: 10 }}>Todas as pools e a nota de 0 a 100</h3>
-            <p>A nota é a primeira peneira, feita só com os números da semana: quanto a pool rende em taxas em relação ao tamanho (giro), o rendimento anual sem exagero de vitrine (APR acima de 150% perde ponto), a profundidade e a segurança do par (moedas da sua lista, pool antiga e dólar com dólar pontuam mais). As de nota mais alta vão para o teste do último mês, lá em cima.</p>
-            <p className="dim" style={{ fontSize: 12.5 }}>{d.total} pools com liquidez acima de {grande(d.liq)} e mais de {d.idade} dias.</p>
-          </div>
-          <div className="crit">
-            {[["Giro de taxas · até 35", 88], ["APR sustentável · até 25", 64], ["Profundidade · até 20", 52], ["Segurança do par · até 20", 70]].map(([t, w]) => (
-              <div key={t}><div className="lb">{t}</div><div className="bar"><span style={{ width: `${w}%` }} /></div></div>
-            ))}
-          </div>
-        </div>
+      <div className="desc-todas">
+        <h2>Todas as pools</h2>
+        <p className="dim">{d.total} pools com liquidez acima de {grande(d.liq)} e mais de {d.idade} dias, pela nota de 0 a 100. Clique numa pool para ver a análise.</p>
+        <details className="avanc">
+          <summary>Como a nota é feita</summary>
+          <p className="dim">É a primeira peneira, só com os números da semana: quanto a pool rende em taxas em relação ao tamanho (giro, até 35 pontos), o rendimento anual sem exagero de vitrine (APR, até 25; acima de 150% perde ponto), a liquidez (até 20) e a segurança do par (até 20: moedas da sua lista, pool antiga e dólar com dólar pontuam mais).</p>
+        </details>
       </div>
 
       <div className="filters" style={{ marginTop: 14 }}>
@@ -260,7 +185,7 @@ export default function Descobrir({ loaderData: d }: Route.ComponentProps) {
           </thead>
           <tbody>
             {d.lista.map((q) => (
-              <tr key={q.rede + q.endereco}>
+              <tr key={q.rede + q.endereco} className="click" onClick={() => ir(`/descobrir/${q.rede}/${q.protocolo}/${q.endereco}`)}>
                 <td>
                   <div className="pairc">
                     <Tks par={q.par} />
