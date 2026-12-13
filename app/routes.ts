@@ -15,6 +15,8 @@ export default [
   route("avisos", "routes/avisos.tsx"),
   route("exportar", "routes/exportar.ts"),
   route("analises", "routes/analises.tsx"),
-  ...(["laboratorio", "relatorios"] as const).map((t) => route(t, "routes/em-breve.tsx", { id: `em-breve-${t}` })),
+  route("laboratorio", "routes/laboratorio.tsx"),
+  route("laboratorio/teste", "routes/laboratorio-teste.ts"),
+  ...(["relatorios"] as const).map((t) => route(t, "routes/em-breve.tsx", { id: `em-breve-${t}` })),
   route("*", "routes/nao-encontrada.tsx"),
 ] satisfies RouteConfig;

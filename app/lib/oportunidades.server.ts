@@ -16,7 +16,7 @@ import { avaliar, descobrir, DEXS_DESCOBRIR, ESTAVEIS, historicoBruto, n, poolSa
 import { chamar } from "./revert/cliente.server";
 
 const estavel = (s: string) => ESTAVEIS.has(s.toUpperCase());
-const LN_TICK = Math.log(1.0001);
+export const LN_TICK = Math.log(1.0001);
 const TESTE_USD = 1000;
 
 type Simulacao = {
@@ -25,27 +25,45 @@ type Simulacao = {
   final_state?: { position_value_usd: string; hodl_value_usd: string; total_value_with_fees_usd: string };
   performance?: { fees_usd: string; time_in_range_pct: string; impermanent_loss_usd: string; net_pnl_vs_hodl_usd: string };
 };
-type EstadoPool = { tick_spacing: number; current_tick: number };
+type EstadoPool = { tick_spacing: number; current_tick: number; current_price?: string; tokens?: { address: string; symbol: string }[] };
+
+/** O mínimo para simular uma pool: rede, protocolo e endereço (ou id da pool, no v4). */
+export type PoolRef = { rede: string; protocolo: string; endereco: string; feeTier?: number };
+
+/** Estado da pool no Revert (tick atual, espaço entre ticks, moedas). Guardado 1 dia. */
+export async function estadoDaPool(q: PoolRef) {
+  const r = await comCache(`disc:estado:${q.rede}:${q.endereco}`, 86400, () =>
+    chamar<EstadoPool>("get_pool_state", { network: q.rede, protocol: q.protocolo, pool_address: q.endereco }),
+  );
+  return r.dados;
+}
 
 /** Espaço entre ticks dos níveis de taxa padrão da Uniswap v3; v4 e casos fora do padrão perguntam ao Revert. */
 const ESPACO_V3: Record<number, number> = { 100: 1, 500: 10, 3000: 60, 10000: 200 };
 
-async function espacoDeTick(q: PoolNota) {
-  if (q.protocolo === "uniswapv3" && ESPACO_V3[q.feeTier]) return ESPACO_V3[q.feeTier];
-  const r = await comCache(`disc:estado:${q.rede}:${q.endereco}`, 86400, () =>
-    chamar<EstadoPool>("get_pool_state", { network: q.rede, protocol: q.protocolo, pool_address: q.endereco }),
-  );
-  return n(r.dados.tick_spacing) || 60;
+export async function espacoDeTick(q: PoolRef) {
+  if (q.protocolo === "uniswapv3" && q.feeTier && ESPACO_V3[q.feeTier]) return ESPACO_V3[q.feeTier];
+  return n((await estadoDaPool(q)).tick_spacing) || 60;
 }
 
 /** Larguras de faixa que o RaiaFi sugere (± em volta do preço). */
 const LARGURAS = [0.5, 1, 2, 3, 5, 8, 10, 15, 20, 30, 50];
 const largura = (alvo: number) => LARGURAS.find((l) => l >= alvo) ?? 50;
 
-async function simular(q: PoolNota, tickCentro: number, espaco: number, larguraPct: number, horas: number) {
+/** Ticks de uma faixa ±larguraPct em volta de um tick, presos ao espaço da pool. */
+export function ticksDaFaixa(tickCentro: number, espaco: number, larguraPct: number) {
   const d = Math.round(Math.log(1 + larguraPct / 100) / LN_TICK);
   const baixo = Math.floor((tickCentro - d) / espaco) * espaco;
-  const alto = Math.max(baixo + espaco, Math.ceil((tickCentro + d) / espaco) * espaco);
+  return { baixo, alto: Math.max(baixo + espaco, Math.ceil((tickCentro + d) / espaco) * espaco) };
+}
+
+export async function simular(q: PoolRef, tickCentro: number, espaco: number, larguraPct: number, horas: number) {
+  const { baixo, alto } = ticksDaFaixa(tickCentro, espaco, larguraPct);
+  return simularTicks(q, baixo, alto, horas, larguraPct);
+}
+
+/** Backtest do Revert de uma faixa exata (ticks), nas últimas `horas`. Resultado para cada US$ 1.000. */
+export async function simularTicks(q: PoolRef, baixo: number, alto: number, horas: number, larguraPct = 0) {
   const r = await comCache(`disc:sim:${q.rede}:${q.endereco}:${baixo}:${alto}:${horas}`, 3600, () =>
     chamar<Simulacao>("simulate_position_range", { network: q.rede, protocol: q.protocolo, pool_address: q.endereco, tick_lower: baixo, tick_upper: alto, investment_usd: TESTE_USD, hours: horas }),
   );

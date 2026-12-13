@@ -24,8 +24,45 @@ function cliente(): Promise<Client> {
 
 export class ErroRevert extends Error {}
 
-/** Chama uma ferramenta do Revert e devolve o resultado estruturado. Reconecta uma vez se a sessão caiu. */
+// O MCP público do Revert recusa rajadas ("MCP server capacity reached", HTTP 503).
+// Por isso: no máximo 4 consultas ao mesmo tempo, e as recusadas por lotação esperam e tentam de novo.
+const MAX_JUNTAS = 4;
+let emAndamento = 0;
+const fila: (() => void)[] = [];
+async function vez() {
+  if (emAndamento < MAX_JUNTAS) {
+    emAndamento++;
+    return;
+  }
+  await new Promise<void>((ok) => fila.push(ok));
+}
+function liberar() {
+  const proximo = fila.shift();
+  if (proximo) proximo();
+  else emAndamento--;
+}
+const lotado = (e: unknown) => /capacity|503|too many|429/i.test(String((e as { message?: string })?.message ?? e)) || (e as { code?: number })?.code === 503 || (e as { code?: number })?.code === 429;
+const esperar = (ms: number) => new Promise((ok) => setTimeout(ok, ms));
+
+/** Chama uma ferramenta do Revert e devolve o resultado estruturado (com fila e nova tentativa se estiver lotado). */
 export async function chamar<T>(nome: string, args: Record<string, unknown>): Promise<T> {
+  await vez();
+  try {
+    for (let i = 0; ; i++) {
+      try {
+        return await chamarUmaVez<T>(nome, args);
+      } catch (e) {
+        if (!lotado(e) || i >= 3) throw e;
+        await esperar(1500 * 2 ** i + Math.random() * 500); // 1,5 s, 3 s, 6 s
+      }
+    }
+  } finally {
+    liberar();
+  }
+}
+
+/** Uma chamada; reconecta uma vez se a sessão caiu. */
+async function chamarUmaVez<T>(nome: string, args: Record<string, unknown>): Promise<T> {
   for (let tentativa = 0; tentativa < 2; tentativa++) {
     try {
       const c = await cliente();
@@ -40,7 +77,7 @@ export async function chamar<T>(nome: string, args: Record<string, unknown>): Pr
       if (txt && "text" in txt) return JSON.parse(txt.text) as T;
       throw new ErroRevert(`Resposta vazia do Revert em ${nome}`);
     } catch (e) {
-      if (e instanceof ErroRevert || tentativa === 1) throw e;
+      if (e instanceof ErroRevert || tentativa === 1 || lotado(e)) throw e;
       // sessão expirada ou rede instável: descarta o cliente e tenta de novo
       const velho = atual;
       atual = null;

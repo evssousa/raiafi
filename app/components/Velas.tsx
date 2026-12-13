@@ -19,10 +19,13 @@ export function Velas({ velas, faixa, marcas, altura = 320 }: { velas: Vela[]; f
   }, []);
 
   const H = altura, pr = 112, pt = 10, pb = 26, N = velas.length;
-  const vals = velas.flatMap((k) => [k.h, k.l]).concat(faixa ? [faixa.min, faixa.max] : []).concat(marcas.map((m) => m.v));
-  let lo = Math.min(...vals), hi = Math.max(...vals);
+  // a escala segue os corpos das velas (abertura/fecho): um pavio absurdo (dado ruim da pool) é cortado
+  // na borda em vez de achatar o gráfico, e o preço nunca vai abaixo de zero
+  const corpos = velas.flatMap((k) => [k.o, k.c]).concat(faixa ? [faixa.min, faixa.max] : []).concat(marcas.map((m) => m.v));
+  const cLo = Math.min(...corpos), cHi = Math.max(...corpos), folga = (cHi - cLo) * 0.25;
+  let lo = Math.max(0, cLo - folga, Math.min(cLo, ...velas.map((k) => k.l))), hi = Math.min(cHi + folga, Math.max(cHi, ...velas.map((k) => k.h)));
   const pd = (hi - lo) * 0.08 || hi * 0.01;
-  lo -= pd;
+  lo = Math.max(0, lo - pd);
   hi += pd;
   const larg = Math.max(1, W - pr);
   const x = (i: number) => (i / N) * larg;
@@ -55,7 +58,7 @@ export function Velas({ velas, faixa, marcas, altura = 320 }: { velas: Vela[]; f
             const up = k.c >= k.o, cor = up ? "#3DD68C" : "#F0605D", xc = x(i) + larg / N / 2;
             return (
               <g key={i}>
-                <line x1={xc} x2={xc} y1={y(k.h)} y2={y(k.l)} stroke={cor} />
+                <line x1={xc} x2={xc} y1={y(Math.min(k.h, hi))} y2={y(Math.max(k.l, lo))} stroke={cor} />
                 <rect x={xc - cw / 2} y={y(Math.max(k.o, k.c))} width={cw} height={Math.max(1, Math.abs(y(k.o) - y(k.c)))} fill={cor} />
               </g>
             );

@@ -88,6 +88,9 @@ export function montarPosicao(d: PosicaoDetalhe) {
     dex: DEXS[d.protocol] ?? d.protocol,
     pool: d.pool,
     fee: fee(d.fee_tier),
+    feeTier: Number(d.fee_tier),
+    /** ticks da faixa (para testar a faixa exata no Laboratório) */
+    ticks: { baixo: Number(d.tick_lower), alto: Number(d.tick_upper) },
     par: [base.symbol, cotacao.symbol] as [string, string],
     tokens: { t0: { simbolo: t0.symbol, qtd: n(d.current_amount0), usd: valor0 }, t1: { simbolo: t1.symbol, qtd: n(d.current_amount1), usd: valor1 } },
     min, max, agora, posicaoNaFaixa: ate(agora), largura, distBorda, status,

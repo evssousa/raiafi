@@ -82,14 +82,19 @@ O que o RaiaFi **vigia e prepara para 1 clique** (o Revert não faz):
 
 ## Laboratório: como validar
 
-1. **Faixa fixa**: `simulate_position_range` do Revert em várias larguras (ex.: ±2%, ±5%, ±10%, ±20%)
-   na janela de 7 e de 30 dias. Mostra taxas, perda impermanente, resultado vs HODL, tempo na faixa.
+1. **Faixa fixa** (pronto, parte 1): `simulate_position_range` do Revert em ±2%, ±5%, ±10%, ±20% e na
+   faixa exata da sua posição. O Revert só simula "as últimas N horas até agora", então cada faixa é
+   montada em 4 **pontos de partida** (há 7, 14, 21 e 30 dias, em volta do preço daquele dia) e fica
+   parada até hoje. Mostra resultado, taxas, moedas, contra só guardar e tempo na faixa.
 2. **Estratégia com remontagem**: simulador próprio sobre `get_pool_history` (velas de 1 h, até 720 h).
    Regra por hora: se o preço passa o gatilho, remonta (cobra swap + gás + keeper); taxas da hora =
    volume da hora × taxa da pool × participação estimada da posição na liquidez ativa. Calibrado
    contra o `simulate_position_range` na mesma faixa sem remontagem (diferença aceitável: ±15%).
-3. **Selo "validada"**: bate HODL no total de 30 dias **e** em pelo menos 3 de 4 semanas, com perda
-   máxima dentro do limite configurado. Revalida toda semana; se perder o selo, avisa.
+3. **Selo "validada"** (parte 1): bate HODL no total de 30 dias **e** em pelo menos 3 dos 4 pontos de
+   partida, com perda do mês dentro do limite por posição de Ajustes. Sem selo se as taxas do teste
+   passarem de 500% ao ano (pool com pouco dinheiro: o backtest exagera) ou se a pool tiver menos de 3
+   partidas (pool nova). Semanas separadas de verdade vêm com o simulador próprio (item 2).
+   Depois: revalidar toda semana e avisar se perder o selo.
 4. Limite honesto: 30 dias é pouco. Mostrar sempre "simulação, não promessa". Em fase posterior, buscar
    histórico mais longo (subgraph da exchange) se o dono quiser.
 

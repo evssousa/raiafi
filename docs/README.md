@@ -38,7 +38,7 @@ Legenda: ✅ feito · 🔄 em andamento · ⏳ próximo · 💤 depois · ❓ es
 | 0 | Plano completo ([plano.md](plano.md)) | ✅ |
 | 0 | Protótipo: v1 recusada (simples demais); v2 (cara de IA); v3 (perdeu informação); v4 no molde do Pool Desk, todas as telas ([prototipo-layout.html](prototipo-layout.html)) | ✅ v4 aprovada em 2026-12-12 |
 | 1 | Esqueleto local (React Router + SQLite), cliente do Revert, Ajustes, Painel, Pools, Pool, Descobrir (só leitura) | 🔄 pronto e testado com carteira pública; falta testar com a carteira do dono |
-| 2 | Laboratório (faixas e estratégias, selo "validada") — só leitura | ⏳ |
+| 2 | Laboratório (faixas e estratégias, selo "validada") — só leitura | 🔄 parte 1 pronta (faixas fixas, 4 pontos de partida, selo); falta a parte 2 (remontagem) |
 | 3 | Análises e Relatórios mensais, ações tokenizadas (só acompanhar) — só leitura | 💤 |
 | 4 | Robô em modo sombra: anota o que faria, sem assinar — só leitura | 💤 |
 | 5 | MetaMask e ações assinadas (montar, coletar, reinvestir, remontar, sacar) | 💤 |
@@ -55,8 +55,9 @@ Legenda: ✅ feito · 🔄 em andamento · ⏳ próximo · 💤 depois · ❓ es
    confirmar o explorador de blocos da Robinhood Chain.
 3. Descobrir: calibrar as regras do veredito ("Boa oportunidade / Cuidado / Evite") com o uso; talvez
    uma página por pool com o gráfico e várias faixas testadas (vira o Laboratório).
-4. Fase 2: Laboratório (testar qualquer faixa com `simulate_position_range`, selo "validada").
-   O teste do último mês já roda nas "Boas oportunidades" do Descobrir (2026-12-12).
+4. Fase 2, parte 2 do Laboratório: simulador próprio sobre as velas de 1 h (`get_pool_history`), calibrado
+   contra o Revert (±15%), para testar **remontagem** e semanas separadas de verdade. Depois: selo
+   revalidado toda semana com aviso, e "faixa sugerida" do Laboratório aparecendo no Descobrir.
 5. Fase 3: Análises e Relatórios. Fase 4: robô em modo sombra. Só depois (fase 5) a MetaMask.
 
 ## Pendências suas
@@ -66,5 +67,8 @@ Legenda: ✅ feito · 🔄 em andamento · ⏳ próximo · 💤 depois · ❓ es
   batem com o site do Revert (botão "Ver no Revert"). As pools pequenas já foram ocultadas. Para a fase 5 (MetaMask), criar uma **carteira separada** só para o RaiaFi.
 - Abrir **Descobrir** e ler as "Boas oportunidades agora": dizer se o veredito, o risco e o "se der errado"
   ficaram claros. Hoje (mercado caiu ~30% no mês) nenhuma pool sai como "Boa oportunidade": é o esperado.
+- Abrir o **Laboratório**, testar as suas pools e dizer se a tabela (Em 30 dias, Partidas, Selo) e os
+  motivos ficaram claros. A EVAA/USDT aparece "não dá para confiar": o teste deu taxas absurdas (pool com
+  pouco dinheiro), então o RaiaFi não dá o selo.
 - Em **Ajustes e limites**, escolher um perfil (Cuidadoso, Equilibrado ou Ousado) e dizer se as
   explicações ficaram claras. Hoje está no Equilibrado; dá para mudar quando quiser.
