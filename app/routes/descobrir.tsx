@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { Link, useFetcher, useSearchParams } from "react-router";
 import { Dica } from "~/components/Dica";
 import type { Route } from "./+types/descobrir";
@@ -27,7 +27,7 @@ export async function loader({ request }: Route.LoaderArgs) {
     .filter((q) => q.tvl >= aj.liqMinima && q.idade >= aj.idadeMinimaDias)
     .filter((q) => (!dex || q.protocolo === dex) && (!risco || q.risco === risco) && (todasMoedas || q.aceitas))
     .sort((a, b) => b.nota - a.nota);
-  return { lista: lista.slice(0, 60), total: lista.length, falhas, liq: aj.liqMinima, idade: aj.idadeMinimaDias };
+  return { lista: lista.slice(0, 60), total: lista.length, falhas, liq: aj.liqMinima, idade: aj.idadeMinimaDias, limite: Math.round((aj.capitalMax * aj.porPoolPct) / 100) };
 }
 
 function Seg({ k, op }: { k: string; op: [string, string][] }) {
@@ -59,17 +59,29 @@ const rk = (r: string) => (r === "Conservadora" ? "up" : r === "Moderada" ? "war
 
 /* ---------------- boas oportunidades ---------------- */
 
-const usd = (v: number) => `US$ ${Math.abs(v).toLocaleString("pt-BR", { maximumFractionDigits: 0 })}`;
+const usd = (v: number, casas = 0) => `US$ ${Math.abs(v).toLocaleString("pt-BR", { minimumFractionDigits: casas, maximumFractionDigits: casas })}`;
 const sinal = (v: number) => (Math.abs(v) < 0.5 ? usd(0) : `${v >= 0 ? "+" : "−"}${usd(v)}`);
 const TOM_VEREDITO = { "Boa oportunidade": "up", Cuidado: "warn", Evite: "down" } as const;
 const TOM_RISCO = { Baixo: "up", Médio: "warn", Alto: "down" } as const;
 const ICONE = { up: "✓", warn: "!", down: "✕" } as const;
 
-function Oportunidades() {
-  const [sp] = useSearchParams();
+/** Troca os marcadores de dinheiro do servidor (valor para cada US$ 1.000) pelo valor digitado. */
+const emDinheiro = (texto: string, k: number) =>
+  texto.replace(/⟦([su])(-?[\d.]+)⟧/g, (_, tipo: string, v: string) => (tipo === "s" ? sinal(Number(v) * k) : usd(Number(v) * k)));
+
+const PRAZOS = [7, 14, 30] as const;
+
+function Oportunidades({ limite }: { limite: number }) {
+  const [sp, setSp] = useSearchParams();
   const f = useFetcher<typeof loaderOportunidades>();
+  // o valor fica só na tela: muda os números na hora, sem nova consulta (o resultado é proporcional ao valor)
+  const [texto, setTexto] = useState(String(limite));
+  const valor = Math.min(10_000_000, Math.max(0, Number(texto.replace(/\./g, "").replace(",", ".")) || 0));
+  const k = valor / 1000;
+  const diasUrl = Number(sp.get("dias"));
+  const dias = (PRAZOS as readonly number[]).includes(diasUrl) ? diasUrl : 30;
   const filtro = new URLSearchParams();
-  for (const k of ["rede", "moedas"]) if (sp.get(k)) filtro.set(k, sp.get(k)!);
+  for (const c of ["rede", "moedas", "dias"]) if (sp.get(c)) filtro.set(c, sp.get(c)!);
   const chave = filtro.toString();
   useEffect(() => {
     f.load(`/descobrir/oportunidades${chave ? `?${chave}` : ""}`);
@@ -84,7 +96,7 @@ function Oportunidades() {
         <div>
           <h2>Boas oportunidades agora</h2>
           <p>
-            O RaiaFi pega as pools Uniswap que mais pagaram na semana e testa cada uma no último mês: como se você tivesse colocado {usd(1000)} há 30 dias, numa faixa em volta do preço daquele dia, e não mexesse mais. Assim dá para ver o que sobraria em dólar, contando taxas e a subida e descida das moedas.
+            O RaiaFi pega as pools Uniswap que mais pagaram na semana e testa cada uma no passado: como se você tivesse colocado o seu dinheiro há alguns dias, numa faixa em volta do preço daquele dia, e não mexesse mais. Assim dá para ver o que sobraria em dólar, contando taxas e a subida e descida das moedas.
           </p>
         </div>
         {d && !carregando && (
@@ -94,6 +106,39 @@ function Oportunidades() {
             ))}
           </div>
         )}
+      </div>
+
+      <div className="opo-sim">
+        <label>
+          <span>Quanto você tem para investir</span>
+          <span className="opo-valor">
+            <i>US$</i>
+            <input inputMode="numeric" value={texto} onChange={(e) => setTexto(e.target.value.replace(/[^\d.,]/g, "").slice(0, 12))} aria-label="Valor para investir, em dólares" />
+          </span>
+        </label>
+        <div>
+          <span>Por quantos dias</span>
+          <div className="seg">
+            {PRAZOS.map((p) => (
+              <button
+                key={p}
+                type="button"
+                className={dias === p ? "on" : ""}
+                onClick={() => {
+                  const n = new URLSearchParams(sp);
+                  if (p === 30) n.delete("dias");
+                  else n.set("dias", String(p));
+                  setSp(n, { preventScrollReset: true, replace: true });
+                }}
+              >
+                {p} dias
+              </button>
+            ))}
+          </div>
+        </div>
+        <p>
+          Os números de cada pool mudam para {usd(valor)} em {dias} dias. O teste olha para trás: mostra o que teria acontecido nos últimos {dias} dias (o Revert guarda até 30). Seu limite por pool em Ajustes é {usd(limite)}.
+        </p>
       </div>
 
       {carregando ? (
@@ -127,32 +172,36 @@ function Oportunidades() {
                 </div>
               </header>
 
-              <div className="opo-numeros">
-                <div>
-                  <span className="lb">Teste do último mês<Dica texto="US$ 1.000 montados há 30 dias numa faixa em volta do preço daquele dia, sem mexer depois. Conta taxas e a variação das moedas. É o passado: ajuda a escolher, mas não garante o futuro." /></span>
-                  <b className={Math.abs(o.mes.resultado) < 0.5 ? "dim" : o.mes.resultado >= 0 ? "up" : "down"}>{sinal(o.mes.resultado)}</b>
-                  <small>{usd(1000)} viram {usd(1000 + o.mes.resultado)}</small>
+              {o.periodo ? (
+                <div className="opo-numeros">
+                  <div>
+                    <span className="lb">Em {o.periodo.dias} dias<Dica texto="Seu valor montado no começo do período, numa faixa em volta do preço daquele dia, sem mexer depois. Conta taxas e a variação das moedas. É o passado: ajuda a escolher, mas não garante o futuro." /></span>
+                    <b className={Math.abs(o.periodo.resultado * k) < 0.5 ? "dim" : o.periodo.resultado >= 0 ? "up" : "down"}>{usd(valor + o.periodo.resultado * k)}</b>
+                    <small>era {usd(valor)}: {sinal(o.periodo.resultado * k)} ({fm(o.periodo.resultado / 10, 1)}%)</small>
+                  </div>
+                  <div>
+                    <span className="lb">Taxas ganhas<Dica t="taxas" /></span>
+                    <b className="up">{sinal(o.periodo.taxas * k)}</b>
+                    <small>cerca de {usd((o.periodo.taxas * k) / Math.max(1, o.periodo.dias), (o.periodo.taxas * k) / Math.max(1, o.periodo.dias) < 10 ? 2 : 0)} por dia</small>
+                  </div>
+                  <div>
+                    <span className="lb">Subida e descida das moedas</span>
+                    <b className={Math.abs(o.periodo.moedas * k) < 0.5 ? "dim" : o.periodo.moedas >= 0 ? "up" : "down"}>{sinal(o.periodo.moedas * k)}</b>
+                    <small>já com a perda por estar na pool</small>
+                  </div>
+                  <div>
+                    <span className="lb">Faixa sugerida<Dica t="faixa" /></span>
+                    <b>±{fm(o.larguraPct, o.larguraPct < 1 ? 1 : 0)}%</b>
+                    <small className={o.periodo.naFaixa >= 60 ? "" : "warn"}>na faixa {fm(o.periodo.naFaixa, 0)}% do tempo</small>
+                  </div>
                 </div>
-                <div>
-                  <span className="lb">Última semana</span>
-                  <b className={!o.semana || Math.abs(o.semana.resultado) < 0.5 ? "dim" : o.semana.resultado >= 0 ? "up" : "down"}>{o.semana ? sinal(o.semana.resultado) : "—"}</b>
-                  <small>em {usd(1000)}, mesma faixa</small>
-                </div>
-                <div>
-                  <span className="lb">Faixa sugerida<Dica t="faixa" /></span>
-                  <b>±{fm(o.larguraPct, o.larguraPct < 1 ? 1 : 0)}%</b>
-                  <small>em volta do preço de hoje</small>
-                </div>
-                <div>
-                  <span className="lb">Tempo na faixa<Dica t="tempoFaixa" /></span>
-                  <b className={o.mes.naFaixa >= 60 ? "" : "warn"}>{fm(o.mes.naFaixa, 0)}%</b>
-                  <small>no teste do mês</small>
-                </div>
-              </div>
+              ) : (
+                <div className="note w" style={{ margin: "14px 0" }}>O Revert não conseguiu testar esta pool em {dias} dias. O veredito abaixo vale pelo teste do último mês.</div>
+              )}
 
               <ul className="opo-motivos">
                 {o.motivos.map((m, i) => (
-                  <li key={i} className={`m-${m.tom}`}><i aria-hidden="true">{ICONE[m.tom]}</i><span>{m.texto}</span></li>
+                  <li key={i} className={`m-${m.tom}`}><i aria-hidden="true">{ICONE[m.tom]}</i><span>{emDinheiro(m.texto, k)}</span></li>
                 ))}
               </ul>
 
@@ -161,18 +210,19 @@ function Oportunidades() {
                   <div>
                     <span className="lb">Quanto colocar</span>
                     <p>
-                      Até <b>{usd(o.sugerido)}</b>{o.risco === "Alto" ? <>, metade do seu limite por pool ({usd(o.limite)}), porque o risco é alto</> : <>, o seu limite por pool</>}. Com esse valor, as taxas do último mês dariam cerca de <b className="up">{usd(o.taxasMesNoSugerido)}</b>.
+                      O RaiaFi sugere até <b>{usd(o.sugerido)}</b> nesta pool{o.risco === "Alto" ? <>: metade do seu limite por pool ({usd(o.limite)}), porque o risco é alto</> : <>, o seu limite por pool</>}.
+                      {valor > o.sugerido + 0.5 && <> <b className="warn">Os {usd(valor)} que você digitou passam disso.</b></>}
                     </p>
                   </div>
                   <div>
                     <span className="lb">Se der errado</span>
                     {o.piorCaso.moeda === "o par" ? (
                       <p>
-                        O risco aqui é um dos dólares digitais perder o valor de US$ 1. Se um deles valer {fm(o.piorCaso.queda, 0)}% menos, os {usd(o.sugerido)} virariam cerca de <b className="down">{usd(o.piorCaso.sobra)}</b>: perda de {usd(o.piorCaso.perde)}.
+                        O risco aqui é um dos dólares digitais perder o valor de US$ 1. Se um deles valer {fm(o.piorCaso.queda, 0)}% menos, os {usd(valor)} virariam cerca de <b className="down">{usd(valor * (1 - o.piorCaso.perdeFracao))}</b>: perda de {usd(valor * o.piorCaso.perdeFracao)}.
                       </p>
                     ) : (
                     <p>
-                      Se {o.piorCaso.moeda} cair {fm(o.piorCaso.queda, 0)}%{o.piorCaso.queda === o.tombo ? " (o pior tombo do último mês)" : " (o quanto ela costuma oscilar num mês)"}, os {usd(o.sugerido)} virariam cerca de <b className="down">{usd(o.piorCaso.sobra)}</b>, antes das taxas: perda de {usd(o.piorCaso.perde)}.
+                      Se {o.piorCaso.moeda} cair {fm(o.piorCaso.queda, 0)}%{o.piorCaso.queda === o.tombo ? " (o pior tombo do último mês)" : " (o quanto ela costuma oscilar num mês)"}, os {usd(valor)} virariam cerca de <b className="down">{usd(valor * (1 - o.piorCaso.perdeFracao))}</b>, antes das taxas: perda de {usd(valor * o.piorCaso.perdeFracao)}.
                     </p>
                     )}
                   </div>
@@ -214,7 +264,7 @@ export default function Descobrir({ loaderData: d }: Route.ComponentProps) {
       </div>
       {d.falhas.length > 0 && <div className="note w" style={{ marginBottom: 14 }}>O Revert não respondeu para {d.falhas.map((r) => REDES[r].nome).join(", ")}. Tente atualizar.</div>}
 
-      <Oportunidades />
+      <Oportunidades limite={d.limite} />
 
       <div className="c" style={{ marginTop: 22 }}>
         <div className="score">

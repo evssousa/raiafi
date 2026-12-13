@@ -93,9 +93,15 @@ function pior(serie: number[]) {
 
 const usd = (v: number, casas = 0) => `US$ ${Math.abs(v).toLocaleString("pt-BR", { minimumFractionDigits: casas, maximumFractionDigits: casas })}`;
 const pct = (v: number, casas = 0) => `${v.toLocaleString("pt-BR", { maximumFractionDigits: casas })}%`;
+/** Dinheiro dentro dos textos vai como marcador (valor para cada US$ 1.000): a tela converte para o valor que a pessoa digitou. */
+const S = (v: number) => `⟦s${v.toFixed(4)}⟧`; // com sinal: +US$ 12
+const U = (v: number) => `⟦u${v.toFixed(4)}⟧`; // sem sinal: US$ 1.012
 const sinal = (v: number, casas = 0) => (Math.abs(v) < 0.5 * 10 ** -casas ? usd(0, casas) : `${v >= 0 ? "+" : "−"}${usd(v, casas)}`);
 
-async function analisar(q: PoolNota) {
+export const PRAZOS = [7, 14, 30] as const;
+export type Prazo = (typeof PRAZOS)[number];
+
+async function analisar(q: PoolNota, prazo: Prazo) {
   const h = await historicoBruto(q.rede, q.protocolo, q.endereco, 720);
   const v = (h.dados.periods ?? []).filter((k) => typeof k.tick === "number");
   if (v.length < 24 * 10) return null; // menos de 10 dias de história: não dá para julgar
@@ -145,6 +151,8 @@ async function analisar(q: PoolNota) {
   // fica a que terminou com mais dólar; empate técnico (menos de US$ 5) vai para a mais larga, que é mais tranquila
   const mes = opcoes.reduce((m, s) => (s.resultado > m.resultado + 5 || (Math.abs(s.resultado - m.resultado) <= 5 && s.largura > m.largura) ? s : m));
   const semana = await simular(q, ini7, espaco, mes.largura, Math.min(168, v.length));
+  // o prazo escolhido no simulador da tela (o veredito continua olhando o mês e a semana)
+  const periodo = prazo === 30 ? mes : prazo === 7 ? semana : await simular(q, v[Math.max(0, v.length - prazo * 24)].tick as number, espaco, mes.largura, Math.min(prazo * 24, v.length));
 
   /* ---------- risco ---------- */
   const doisDolares = estavel(s0) && estavel(s1), umDolar = estavel(s0) || estavel(s1);
@@ -178,25 +186,25 @@ async function analisar(q: PoolNota) {
   );
   motivos.push({
     tom: mes.resultado > 0 ? "up" : mes.resultado > -50 ? "warn" : "down",
-    texto: `Teste no último mês: ${usd(TESTE_USD)} numa faixa de ±${pct(mes.largura, 1)} terminariam com ${usd(TESTE_USD + mes.resultado)} (${sinal(mes.taxas)} de taxas, ${sinal(mes.moedas)} pela variação das moedas). Ficou na faixa ${pct(mes.naFaixa)} do tempo.`,
+    texto: `Teste no último mês: ${U(TESTE_USD)} numa faixa de ±${pct(mes.largura, 1)} terminariam com ${U(TESTE_USD + mes.resultado)} (${S(mes.taxas)} de taxas, ${S(mes.moedas)} pela variação das moedas). Ficou na faixa ${pct(mes.naFaixa)} do tempo.`,
   });
   if (!doisDolares)
     motivos.push(
       mes.contraGuardar >= 0
-        ? { tom: "up", texto: `A pool ganhou de só guardar as moedas: ${sinal(mes.contraGuardar)} no mês. As taxas cobriram a perda por estar na pool.` }
-        : { tom: contra30 < -3 ? "down" : "warn", texto: `A pool perdeu para só guardar as moedas: ${sinal(mes.contraGuardar)} no mês. As taxas não cobriram a perda por estar na pool.` },
+        ? { tom: "up", texto: `A pool ganhou de só guardar as moedas: ${S(mes.contraGuardar)} no mês. As taxas cobriram a perda por estar na pool.` }
+        : { tom: contra30 < -3 ? "down" : "warn", texto: `A pool perdeu para só guardar as moedas: ${S(mes.contraGuardar)} no mês. As taxas não cobriram a perda por estar na pool.` },
     );
   if (!doisDolares && mes.mercado < -50 && mes.contraGuardar >= 0)
     motivos.push(
       mes.resultado >= 0
-        ? { tom: "warn", texto: `As taxas compensaram a queda do mercado: só de guardar as moedas você teria ${sinal(mes.mercado)}. Se a queda for maior, não compensam.` }
-        : { tom: "warn", texto: `O prejuízo do teste veio do mercado, não da pool: só de guardar as moedas você teria ${sinal(mes.mercado)}. Se a queda continuar, as taxas não cobrem.` },
+        ? { tom: "warn", texto: `As taxas compensaram a queda do mercado: só de guardar as moedas você teria ${S(mes.mercado)}. Se a queda for maior, não compensam.` }
+        : { tom: "warn", texto: `O prejuízo do teste veio do mercado, não da pool: só de guardar as moedas você teria ${S(mes.mercado)}. Se a queda continuar, as taxas não cobrem.` },
     );
   if (rendeAno < 5) motivos.push({ tom: "warn", texto: `Rende pouco: as taxas do teste dão cerca de ${pct(rendeAno, 1)} ao ano.` });
   if (semana)
     motivos.push({
       tom: semana.resultado >= 0 ? "up" : "warn",
-      texto: `Na última semana, a mesma faixa daria ${sinal(semana.resultado)} em ${usd(TESTE_USD)}${semana.naFaixa < 60 ? `, mas ficou só ${pct(semana.naFaixa)} do tempo na faixa` : ""}.`,
+      texto: `Na última semana, a mesma faixa daria ${S(semana.resultado)} em ${U(TESTE_USD)}${semana.naFaixa < 60 ? `, mas ficou só ${pct(semana.naFaixa)} do tempo na faixa` : ""}.`,
     });
   if (doisDolares) motivos.push({ tom: "up", texto: "As duas moedas são dólar: o preço quase não muda, a perda por variação é mínima." });
   else if (Math.abs(mudouBase) >= 3)
@@ -218,8 +226,8 @@ async function analisar(q: PoolNota) {
   const limite = (aj.capitalMax * aj.porPoolPct) / 100;
   const sugerido = risco === "Alto" ? limite / 2 : limite;
   const queda = Math.min(90, Math.max(tombo, osciMes, doisDolares ? 1 : 10));
-  const depois = valorDepois(sugerido, mes.largura, -queda / 100);
-  const ganhoMes = (sugerido / TESTE_USD) * mes.taxas;
+  // a perda é proporcional ao valor: guardamos a fração e a tela multiplica pelo valor digitado
+  const perdeFracao = 1 - valorDepois(1, mes.largura, -queda / 100);
 
   return {
     q,
@@ -231,8 +239,8 @@ async function analisar(q: PoolNota) {
     osciDia, tombo, quemCaiu, diasBons, diasTotal: dias.length, tendencia, mudouLiq,
     motivos,
     sugerido, limite,
-    piorCaso: { queda, moeda: doisDolares ? "o par" : quemCaiu, sobra: depois, perde: sugerido - depois },
-    taxasMesNoSugerido: ganhoMes,
+    piorCaso: { queda, moeda: doisDolares ? "o par" : quemCaiu, perdeFracao },
+    periodo: periodo ? { ...periodo, dias: Math.round(periodo.horas / 24) } : null,
   };
 }
 
@@ -250,7 +258,7 @@ export async function poolsUniswap(redes: Rede[], moedas: Set<string>, liqMinima
 }
 
 /** Escolhe até 7 candidatas (as de maior nota, no máximo 3 por rede, e a melhor "dólar com dólar") e analisa cada uma. */
-export async function oportunidades(pools: PoolNota[]) {
+export async function oportunidades(pools: PoolNota[], prazo: Prazo = 30) {
   const ordem = [...pools].sort((a, b) => b.nota - a.nota);
   const escolhidas: PoolNota[] = [];
   const porRede = new Map<Rede, number>();
@@ -268,7 +276,7 @@ export async function oportunidades(pools: PoolNota[]) {
   const falhas: string[] = [];
   for (let i = 0; i < escolhidas.length; i += 3) {
     const lote = escolhidas.slice(i, i + 3);
-    const r = await Promise.allSettled(lote.map(analisar));
+    const r = await Promise.allSettled(lote.map((q) => analisar(q, prazo)));
     r.forEach((x, j) => {
       if (x.status === "fulfilled" && x.value) prontas.push(x.value);
       else {

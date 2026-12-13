@@ -2,7 +2,7 @@
 // ao Revert na primeira vez): a página abre na hora e esta parte chega quando fica pronta.
 import type { Route } from "./+types/oportunidades";
 import { lerAjustes } from "~/lib/config.server";
-import { oportunidades, PISO_IDADE, PISO_LIQ, poolsUniswap } from "~/lib/oportunidades.server";
+import { oportunidades, PISO_IDADE, PISO_LIQ, poolsUniswap, PRAZOS, type Prazo } from "~/lib/oportunidades.server";
 import { ehRede, type Rede } from "~/lib/redes";
 import { conferirHost } from "~/lib/seguranca.server";
 
@@ -16,6 +16,8 @@ export async function loader({ request }: Route.LoaderArgs) {
   const todasMoedas = u.searchParams.get("moedas") === "todas";
   const { todas, falhas } = await poolsUniswap(redes, new Set(aj.moedas), aj.liqMinima, aj.idadeMinimaDias);
   const candidatas = todas.filter((q) => q.tvl >= PISO_LIQ && q.idade >= PISO_IDADE && (todasMoedas || q.aceitas));
-  const o = await oportunidades(candidatas);
-  return { ...o, falhasRedes: falhas, candidatas: candidatas.length };
+  const dias = Number(u.searchParams.get("dias"));
+  const prazo: Prazo = (PRAZOS as readonly number[]).includes(dias) ? (dias as Prazo) : 30;
+  const o = await oportunidades(candidatas, prazo);
+  return { ...o, prazo, falhasRedes: falhas, candidatas: candidatas.length };
 }

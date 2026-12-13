@@ -143,3 +143,7 @@ Falta na fase 1:
 - Por pool: velas de 30 dias (oscilação, pior tombo, dias com taxa, liquidez entrando/saindo) e `simulate_position_range` centrado no tick de 30 dias atrás (e de 7 dias atrás para a semana). Largura = oscilação de uma semana, e o dobro.
 - Primeira análise leva ~40–65 s (cerca de 30 consultas); fica no cache 1 h (simulações) e 30 min (velas). "Atualizar" limpa tudo (prefixo `disc:`).
 - Regras do veredito e do risco: ver decisoes.md.
+- Simulador (2026-12-12): a pessoa digita quanto tem (começa no limite por pool de Ajustes) e escolhe 7, 14 ou 30 dias (o Revert guarda só 30).
+  O valor muda os números na própria tela, sem nova consulta: o resultado de uma faixa é proporcional ao dinheiro, então o servidor manda tudo
+  "para cada US$ 1.000" (nos textos, marcadores `⟦s…⟧`/`⟦u…⟧`) e a tela multiplica. O prazo refaz o teste para aquele período (`?dias=`).
+  O veredito continua olhando o mês e a semana, qualquer que seja o prazo escolhido.

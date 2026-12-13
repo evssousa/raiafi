@@ -516,3 +516,12 @@ tr.soma td{border-top:1px solid var(--line-2);font-weight:600;background:var(--s
   .opo-card{padding:16px}
   .opo-card footer .b{width:100%}
 }
+.opo-sim{display:flex;gap:18px 26px;align-items:flex-end;flex-wrap:wrap;padding:16px 18px;margin-bottom:14px;border:1px solid var(--line);border-radius:14px;background:var(--side)}
+.opo-sim label,.opo-sim>div{display:flex;flex-direction:column;gap:7px;font-size:13px;color:var(--mut)}
+.opo-valor{display:inline-flex;align-items:center;height:40px;border:1px solid var(--line-2);border-radius:9px;background:var(--card);padding:0 12px;gap:6px}
+.opo-valor:focus-within{border-color:var(--pri)}
+.opo-valor i{font:500 14px var(--mono);font-style:normal;color:var(--dim)}
+.opo-valor input{width:130px;border:0;background:none;color:var(--tx);font:600 17px var(--mono);outline:none}
+.opo-sim .seg button{height:40px}
+.opo-sim p{flex:1;min-width:240px;margin:0;font-size:12.5px;color:var(--dim)}
+.opo-numeros small.warn{color:var(--warn)}
