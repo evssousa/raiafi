@@ -9,3 +9,6 @@ dados/
 !.env.example
 *.log
 .DS_Store
+
+# material de referência de terceiros: fica só neste computador
+docs/privado/

@@ -19,8 +19,7 @@ resultado. Domínios planejados: raiafi.app (principal) e raiafi.com.br.
 | [plano.md](plano.md) | Princípios, redes, telas, regras de risco, estratégias, Laboratório, segurança, arquitetura, fases |
 | [seguranca.md](seguranca.md) | Modelo de ameaças: carteira, repositório público, serviço pago; o que já está feito |
 | [revert-mcp.md](revert-mcp.md) | O que o MCP do Revert oferece: redes, ferramentas, fluxo de transação, parâmetros das automações |
-| [referencia-pool-desk.md](referencia-pool-desk.md) | Análise do vídeo do Pool Desk (inspiração) e onde o RaiaFi faz melhor |
-| [pool-desk-transcricao.txt](pool-desk-transcricao.txt) | Transcrição do vídeo, com minutagem |
+| `privado/` (fora do git) | Material de referência de terceiros, só neste computador |
 | [decisoes.md](decisoes.md) | Registro de decisões (o quê, quando e por quê) |
 | [fase-1.md](fase-1.md) | Fase 1 (app local, só leitura): o que o Revert devolve de verdade, estrutura, segurança, andamento |
 | [prototipo-layout.html](prototipo-layout.html) | Protótipo v4, no molde do Pool Desk com identidade RaiaFi: 10 telas navegáveis (Painel, Pools, Pool com gráfico de velas e remontagens, Descobrir com nota 0–100, Nova pool em 3 passos com as regras do robô, Histórico, Análises, Relatórios, Avisos, Laboratório, Ajustes e limites) |
@@ -46,7 +45,7 @@ Legenda: ✅ feito · 🔄 em andamento · ⏳ próximo · 💤 depois · ❓ es
 | 6 | Piloto automático (Auto-Range, Auto-Compound, Auto-Exit), limites de risco ativos | 💤 |
 | 1 | Ganhos por dia (taxas e moedas, medidos pelo RaiaFi a cada leitura) | ✅ |
 | 1 | Travas de segurança da página: CSP com chave, fontes e logos locais, versões exatas ([seguranca.md](seguranca.md)) | ✅ |
-| 7 | GitHub público (portfólio) + VPS com login; depois, serviço pago para outras pessoas | 💤 |
+| 7 | GitHub público (portfólio) + VPS com login; depois, serviço pago para outras pessoas | 🟡 GitHub público desde 2026-12-12 (github.com/evssousa/raiafi); VPS e serviço pago depois |
 
 ## Próximos passos
 

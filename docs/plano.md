@@ -5,7 +5,7 @@ monta, remonta, coleta e reinveste com regras que você escolhe, e mostra se a p
 só guardar as moedas. Roda primeiro **só no computador do dono**. Vai para o GitHub (público, como portfólio; ver [seguranca.md](seguranca.md)) e para
 a VPS só depois que o protótipo der resultado de verdade.
 
-Inspiração: o Pool Desk (análise em [referencia-pool-desk.md](referencia-pool-desk.md)). Fonte de dados
+Inspiração: ferramentas de mercado de gestão de pools (análise em `docs/privado/`, fora do repositório). Fonte de dados
 e de transações: o MCP do Revert (detalhes em [revert-mcp.md](revert-mcp.md)).
 
 ## Princípios
