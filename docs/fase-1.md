@@ -135,3 +135,11 @@ Falta na fase 1:
 - Testar com a carteira real do dono (Robinhood, BNB com PancakeSwap, posições encerradas).
 - Explorador de blocos da Robinhood Chain (link de transação fica escondido até confirmar o endereço).
 - Nota do Descobrir: calibrar com o dono (hoje giro e APR medem quase a mesma coisa).
+
+## Boas oportunidades (Descobrir, 2026-12-12)
+
+- Código: `app/lib/oportunidades.server.ts` e a rota `/descobrir/oportunidades` (carrega à parte, a página abre na hora).
+- Candidatas: pools Uniswap com liquidez ≥ US$ 100 mil e ≥ 30 dias (pisos fixos), maior nota, até 3 por rede, mais a melhor "dólar com dólar". Pools falsas descartadas (taxa dinâmica ou > 1%, liquidez absurda, mesma moeda dos dois lados).
+- Por pool: velas de 30 dias (oscilação, pior tombo, dias com taxa, liquidez entrando/saindo) e `simulate_position_range` centrado no tick de 30 dias atrás (e de 7 dias atrás para a semana). Largura = oscilação de uma semana, e o dobro.
+- Primeira análise leva ~40–65 s (cerca de 30 consultas); fica no cache 1 h (simulações) e 30 min (velas). "Atualizar" limpa tudo (prefixo `disc:`).
+- Regras do veredito e do risco: ver decisoes.md.

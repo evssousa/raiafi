@@ -54,14 +54,18 @@ Legenda: ✅ feito · 🔄 em andamento · ⏳ próximo · 💤 depois · ❓ es
    filtros, CSV, Histórico, celular). Ajustar o que aparecer.
 2. Fase 1: ajustes que aparecerem nesse teste (Robinhood, PancakeSwap na BNB, posições encerradas);
    confirmar o explorador de blocos da Robinhood Chain.
-3. Fase 2: Laboratório (simulação de faixas com `simulate_position_range`, selo "validada", coluna
-   "Simulado 30 dias" no Descobrir). Só Uniswap por enquanto (PancakeSwap sem histórico no Revert).
-4. Fase 3: Análises e Relatórios. Fase 4: robô em modo sombra. Só depois (fase 5) a MetaMask.
+3. Descobrir: calibrar as regras do veredito ("Boa oportunidade / Cuidado / Evite") com o uso; talvez
+   uma página por pool com o gráfico e várias faixas testadas (vira o Laboratório).
+4. Fase 2: Laboratório (testar qualquer faixa com `simulate_position_range`, selo "validada").
+   O teste do último mês já roda nas "Boas oportunidades" do Descobrir (2026-12-12).
+5. Fase 3: Análises e Relatórios. Fase 4: robô em modo sombra. Só depois (fase 5) a MetaMask.
 
 ## Pendências suas
 
 - Registrar raiafi.app e raiafi.com.br quando decidir (conferidos livres em 2026-12-12).
 - Parar o `npm run dev` e passar a usar `npm run usar` (versão com todas as travas) e dizer se os números
   batem com o site do Revert (botão "Ver no Revert"). As pools pequenas já foram ocultadas. Para a fase 5 (MetaMask), criar uma **carteira separada** só para o RaiaFi.
+- Abrir **Descobrir** e ler as "Boas oportunidades agora": dizer se o veredito, o risco e o "se der errado"
+  ficaram claros. Hoje (mercado caiu ~30% no mês) nenhuma pool sai como "Boa oportunidade": é o esperado.
 - Em **Ajustes e limites**, escolher um perfil (Cuidadoso, Equilibrado ou Ousado) e dizer se as
   explicações ficaram claras. Hoje está no Equilibrado; dá para mudar quando quiser.

@@ -226,11 +226,16 @@ const fmtQ = (v: number) => v.toLocaleString("pt-BR", { maximumFractionDigits: v
 
 /* ---------------- histórico de preço ---------------- */
 
+/** Velas de hora em hora como o Revert entrega (com tick e preço em dólar de cada moeda). Guardadas 30 min. */
+export function historicoBruto(rede: string, protocolo: string, pool: string, horas = 720) {
+  return comCache(`hist:${rede}:${pool}:${horas}`, 1800, () =>
+    chamar<HistoricoPool>("get_pool_history", { network: rede, protocol: protocolo, pool_address: pool, hours: horas }),
+  );
+}
+
 export async function velas(p: Pick<Posicao, "rede" | "protocolo" | "pool" | "agora" | "temHistorico">, horas = 720) {
   if (!p.temHistorico) return null;
-  const r = await comCache(`hist:${p.rede}:${p.pool}:${horas}`, 1800, () =>
-    chamar<HistoricoPool>("get_pool_history", { network: p.rede, protocol: p.protocolo, pool_address: p.pool, hours: horas }),
-  );
+  const r = await historicoBruto(p.rede, p.protocolo, p.pool, horas);
   const v = r.dados.periods ?? [];
   if (!v.length) return null;
   // O Revert escolhe a orientação do gráfico; usamos a que fica mais perto do preço mostrado na tela.
@@ -247,15 +252,29 @@ export async function velas(p: Pick<Posicao, "rede" | "protocolo" | "pool" | "ag
 
 export type PoolNota = ReturnType<typeof avaliar>;
 
-export async function descobrir(rede: Rede, minTvl: number, idadeMin: number) {
-  return comCache(`disc:${rede}:${minTvl}:${idadeMin}`, 600, () =>
-    chamar<Paginado<PoolDescoberta>>("discover_pools", { network: rede, min_tvl: Math.round(minTvl), min_age: Math.round(idadeMin), sort: "fees-tvl", period: "day", limit: 100 }).then((r) => r.data ?? []),
+/** Só as DEXs que o RaiaFi acompanha em Descobrir (decisão do dono em 2026-12-12: só Uniswap). */
+export const DEXS_DESCOBRIR = ["uniswapv3", "uniswapv4"] as const;
+
+/** Pools de uma rede e uma DEX, pelos números dos últimos 7 dias (uma semana é menos sujeita a um dia de sorte). */
+export async function descobrir(rede: Rede, dex: string, minTvl: number, idadeMin: number) {
+  return comCache(`disc:${rede}:${dex}:${minTvl}:${idadeMin}:w`, 600, () =>
+    chamar<Paginado<PoolDescoberta>>("discover_pools", { network: rede, exchange: dex, min_tvl: Math.round(minTvl), min_age: Math.round(idadeMin), sort: "fees-tvl", period: "week", limit: 100 }).then((r) => r.data ?? []),
   );
+}
+
+/**
+ * Descarta o que não é pool de verdade: taxa dinâmica ou fora do padrão (v4), liquidez absurda
+ * (token falso que se diz valer bilhões), par com a mesma moeda dos dois lados.
+ */
+export function poolSa(q: PoolDescoberta) {
+  const tier = Number(q.fee_tier), tvl = n(q.tvl_usd);
+  return tier > 0 && tier <= 10000 && tvl > 0 && tvl < 2e9 && q.token0_symbol.toUpperCase() !== q.token1_symbol.toUpperCase() && n(q.fee_apr) < 20000;
 }
 
 /** Nota de 0 a 100 (ver docs/fase-1.md). */
 export function avaliar(q: PoolDescoberta, moedas: Set<string>) {
-  const tvl = n(q.tvl_usd), giro = n(q.fees_to_tvl) * 100, apr = n(q.fee_apr), idade = n(q.age_days);
+  // números da semana: giro e taxas viram média por dia
+  const tvl = n(q.tvl_usd), giro = (n(q.fees_to_tvl) * 100) / 7, apr = n(q.fee_apr), idade = n(q.age_days);
   const s0 = q.token0_symbol.toUpperCase(), s1 = q.token1_symbol.toUpperCase();
   const ptGiro = Math.min(35, (giro / 0.5) * 35);
   const ptApr = apr <= 60 ? (apr / 60) * 25 : apr <= 150 ? 25 : Math.max(0, 25 - (apr - 150) / 10);
@@ -268,12 +287,15 @@ export function avaliar(q: PoolDescoberta, moedas: Set<string>) {
   const [base, cot] = estavel(s0) && !estavel(s1) ? [q.token1_symbol, q.token0_symbol] : [q.token0_symbol, q.token1_symbol];
   return {
     endereco: q.address,
+    token0: q.token0_symbol,
+    token1: q.token1_symbol,
+    feeTier: Number(q.fee_tier),
     rede: q.network as Rede,
     protocolo: q.exchange,
     dex: DEXS[q.exchange] ?? q.exchange,
     fee: fee(q.fee_tier),
     par: [base, cot] as [string, string],
-    tvl, volume: n(q.volume_usd), taxas24: n(q.fees_usd), apr, aprAtivo: n(q.active_liquidity_fee_apr), giro, idade,
+    tvl, volume7: n(q.volume_usd), taxas7: n(q.fees_usd), mudancaTaxas: q.fees_change !== undefined ? n(q.fees_change) : null, apr, aprAtivo: n(q.active_liquidity_fee_apr), giro, idade,
     aceitas: aceitas === 2,
     risco,
     nota,

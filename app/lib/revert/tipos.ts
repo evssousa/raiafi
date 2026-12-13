@@ -82,11 +82,13 @@ export type PoolDescoberta = {
   active_liquidity_fee_apr?: string;
   fees_to_tvl: string;
   rewards_apr?: string;
+  fees_change?: string;
+  tvl_change?: string;
   age_days: string;
   created_at: number;
 };
 
-export type Vela = { timestamp: number; open: string; high: string; low: string; close: string; volume_usd: string; reserves_usd?: string };
+export type Vela = { timestamp: number; open: string; high: string; low: string; close: string; volume_usd: string; reserves_usd?: string; tick?: number; token0_price_usd?: string; token1_price_usd?: string };
 
 export type HistoricoPool = {
   capabilities: string[];

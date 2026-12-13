@@ -5,6 +5,7 @@ export default [
   route("pools", "routes/pools.tsx"),
   route("pools/:rede/:protocolo/:id", "routes/pool.tsx"),
   route("descobrir", "routes/descobrir.tsx"),
+  route("descobrir/oportunidades", "routes/oportunidades.ts"),
   route("ajustes", "routes/ajustes.tsx"),
   route("atualizar", "routes/atualizar.ts"),
   route("acao", "routes/acao.ts"),
